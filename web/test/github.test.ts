@@ -1,4 +1,7 @@
 import { createHmac } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Asset, Keypair, Networks, rpc } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -216,4 +219,26 @@ test("other repositories are left alone", async () => {
   record("8");
   await merge();
   expect([contract.releases, comments]).toEqual([[], []]);
+});
+
+test("separately loaded copies of the server code still comment only once", async () => {
+  // Next.js can load this code once per route, each with its own module state.
+  const folder = mkdtempSync(join(tmpdir(), "kyauta-"));
+  vi.stubEnv("DATABASE_PATH", join(folder, "test.db"));
+  const load = async () => {
+    vi.resetModules();
+    return { ...(await import("../lib/settle")), ...(await import("../lib/db")) };
+  };
+  const [page, route] = [await load(), await load()];
+  const target = { owner: "octo", repo: "hello", type: "pull" as const, number };
+  contract.tips["9"] = { status: 0, expiry: later };
+  route.saveTip({
+    txHash: `${number}-copies`, network: "testnet", target, sender: address, recipient: address,
+    stroops: 1n, note: "", escrow: { contractId: "C", tipId: "9" },
+  });
+
+  await Promise.all([page.settle(target, true), route.settle(target, true)]);
+  expect(contract.releases).toEqual(["9"]);
+  expect(comments).toHaveLength(2); // held in escrow + paid
+  rmSync(folder, { recursive: true });
 });
