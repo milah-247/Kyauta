@@ -1,6 +1,6 @@
 const button = document.createElement("a");
 button.id = "kyauta-button";
-button.textContent = "🎁 Kyauta";
+button.textContent = "Kyauta";
 button.title = "Send a tip on Stellar";
 button.target = "_blank";
 button.rel = "noopener noreferrer";

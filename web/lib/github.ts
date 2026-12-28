@@ -31,25 +31,34 @@ export function isConnectedRepo({ owner, repo }: Pick<Target, "owner" | "repo">)
   return `${owner}/${repo}`.toLowerCase() === process.env.KYAUTA_REPO?.toLowerCase();
 }
 
-/** The author of a pull request or issue and, for pull requests, its state. */
-export async function getThread(target: Target): Promise<{ state: PullState; author?: Author }> {
+export interface Thread {
+  state: PullState;
+  author?: Author;
+  title?: string;
+}
+
+/** What GitHub says about a pull request or issue. The state only matters for pull requests. */
+export async function getThread(target: Target): Promise<Thread> {
   const { owner, repo, type, number } = target;
   let state: PullState = "unknown";
   let author: Author | undefined;
+  let title: string | undefined;
   try {
     const kind = type === "pull" ? "pulls" : "issues";
     const thread = (await github(`/repos/${owner}/${repo}/${kind}/${number}`)) as {
       state: string;
+      title: string;
       merged?: boolean;
       user: Author | null;
     };
     state = thread.merged ? "merged" : thread.state === "open" ? "open" : "closed";
+    title = thread.title;
     if (thread.user) author = { id: thread.user.id, login: thread.user.login };
   } catch (error) {
     console.warn(String(error));
   }
   if (!isConnectedRepo(target)) state = "unsupported";
-  return { state, author };
+  return { state, author, title };
 }
 
 /** Comment on a pull request or issue. GitHub treats both as issues here. */

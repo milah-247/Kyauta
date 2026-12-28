@@ -14,6 +14,8 @@ import {
 } from "../../lib/tip";
 import { connectWallet, signWithWallet } from "../../lib/wallet";
 
+const PRESETS = ["1", "2", "5"];
+
 type Step = "edit" | "review" | "sent" | "recorded";
 
 interface Props {
@@ -230,14 +232,17 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
           <legend>When to pay</legend>
           <label className="choice">
             <input type="radio" name="mode" checked={!onMerge} onChange={() => setMode("now")} />
-            Now
+            <span>Now<small>Sent straight to their wallet</small></span>
           </label>
           <label className="choice">
             <input
               type="radio" name="mode" checked={onMerge} disabled={!canTipOnMerge}
               onChange={() => setMode("merge")}
             />
-            When this pull request is merged
+            <span>
+              When this pull request is merged
+              <small>Held in escrow for up to 30 days</small>
+            </span>
           </label>
           {!canTipOnMerge && (
             <p>
@@ -274,6 +279,16 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
           inputMode="decimal" placeholder="1" autoComplete="off" required
         />
       </label>
+      <div className="presets" role="group" aria-label="Common amounts">
+        {PRESETS.map((preset) => (
+          <button
+            key={preset} type="button" className="secondary" aria-pressed={amount === preset}
+            onClick={() => setAmount(preset)}
+          >
+            {preset} XLM
+          </button>
+        ))}
+      </div>
       {!onMerge && (
         <label>
           Note (optional, will be public)
