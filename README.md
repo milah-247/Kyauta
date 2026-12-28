@@ -127,3 +127,7 @@ Other safeguards:
 ## Credit
 
 The idea comes from [MergeTip](https://github.com/Xoulomon/MergeTip) by Xoulomon.
+
+## Licence
+
+[MIT](LICENSE)
