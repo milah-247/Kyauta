@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Kyauta",
+  "version": "0.1.0",
+  "description": "Tip GitHub contributors on Stellar from any pull request or issue.",
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["config.js", "target.js", "content.js"],
+      "css": ["content.css"]
+    }
+  ]
+}
