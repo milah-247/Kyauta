@@ -51,7 +51,21 @@ Contract: [`CDR2LFED4625K4NPW4WKDZTQA47JCZFHW5MKNPMRVWFMV4YLXVRRNBZY`](https://s
 
 **What has been tested:** the full flow, from linking a wallet on GitHub to a payout after a real merge, using the Freighter extension on testnet. The app was offline when PR #3 was merged, so GitHub's merge event was redelivered later, and the payout followed within seconds. The refund was run by a test script.
 
-## Run it yourself
+## Quick start
+
+To try the site on your computer you only need Node.js 24 and the [Freighter](https://www.freighter.app) browser extension:
+
+```sh
+git clone https://github.com/milah-247/Kyauta.git
+cd Kyauta/web
+cp .env.example .env
+npm ci
+npm run dev
+```
+
+Open <http://localhost:3000>, switch Freighter to Test Net, fund your account with Friendbot and paste a GitHub link. This uses our testnet contract. "Tip now" works from here; paying tips on merge needs the full setup below.
+
+## Full setup
 
 You need [Rust](https://rustup.rs), [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 or later, Node.js 24, and the [Freighter](https://www.freighter.app) browser extension (renamed Varial in October 2026).
 
