@@ -104,6 +104,16 @@ Then add a webhook in the repository's settings:
 
 **4. Install the extension.** Set `APP_URL` in [extension/config.js](extension/config.js) to your app's address. In Chrome, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `extension` folder.
 
+### Host it
+
+[web/Dockerfile](web/Dockerfile) runs the app on any host that takes containers. The app needs three things there:
+
+- The variables from your `web/.env`, with `APP_URL` set to the public address
+- A permanent disk mounted at `/app/data`. Without one, a restart loses track of tips that wait in escrow
+- A single instance, because the database is one SQLite file
+
+Then point the GitHub webhook and `APP_URL` in [extension/config.js](extension/config.js) to the new address. Don't run a second copy with the same keys, or the bot may comment twice.
+
 ### Tests
 
 ```sh
