@@ -3,6 +3,9 @@ import {
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+// `after` needs a running server; what it does is covered in github.test.ts.
+vi.mock("next/server", () => ({ after: () => {} }));
+
 import { POST } from "../app/api/tips/route";
 import { listEscrows } from "../lib/db";
 import { checkAmount, fromStroops, parseTarget, tipMemo, toStroops } from "../lib/tip";

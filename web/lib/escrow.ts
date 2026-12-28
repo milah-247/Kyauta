@@ -27,6 +27,7 @@ const EXPIRY_SECS = 30 * 24 * 60 * 60;
 const CONTRACT_ERRORS: Record<string, string> = {
   1: "This tip was not found in the escrow contract.",
   4: "This tip has already been paid out or refunded.",
+  5: "This tip has expired, so it can only be refunded.",
   6: "This tip hasn't expired yet, so it can't be refunded.",
   10: "You don't have enough XLM. Stellar also keeps a small reserve in your account.",
 };
@@ -85,18 +86,25 @@ export async function buildEscrow(
   );
 }
 
-export async function buildRefund(
-  config: PublicConfig,
-  tip: { contractId: string; tipId: string },
-  caller: string,
+type TipRef = { contractId: string; tipId: string };
+
+export const buildRefund = (config: PublicConfig, tip: TipRef, caller: string) =>
+  buildClose(config, "refund", tip, caller);
+
+/** Only works when the caller is the contract's oracle. */
+export const buildRelease = (config: PublicConfig, tip: TipRef, oracle: string) =>
+  buildClose(config, "release", tip, oracle);
+
+async function buildClose(
+  config: PublicConfig, action: "refund" | "release", tip: TipRef, caller: string,
 ): Promise<Transaction> {
   const source = await new rpc.Server(config.rpcUrl).getAccount(caller).catch(() => {
-    throw new TipError("Your account could not be loaded. Try again shortly.");
+    throw new TipError("The account could not be loaded. Try again shortly.");
   });
   return prepare(
     config,
     source,
-    new Contract(tip.contractId).call("refund", u64(BigInt(tip.tipId))),
+    new Contract(tip.contractId).call(action, u64(BigInt(tip.tipId))),
   );
 }
 

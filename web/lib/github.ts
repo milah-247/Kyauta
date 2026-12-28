@@ -1,22 +1,64 @@
-/** The state of a pull request, or "unknown" if GitHub would not say. */
-export type PullState = "open" | "merged" | "closed" | "unknown";
+// GitHub API calls, made as the Kyauta bot. Server only.
+import type { Target } from "./tip";
 
-export async function pullState(owner: string, repo: string, number: number): Promise<PullState> {
-  const token = process.env.GITHUB_TOKEN;
+/** "unknown" if GitHub would not say, "unsupported" if our webhook doesn't cover the repository. */
+export type PullState = "open" | "merged" | "closed" | "unknown" | "unsupported";
+
+export interface Author {
+  id: number;
+  login: string;
+}
+
+async function github(path: string, init?: { method: string; body: string }): Promise<unknown> {
+  // Not GITHUB_TOKEN: Codespaces sets that itself, which would hide the one in web/.env.
+  const token = process.env.KYAUTA_GITHUB_TOKEN;
+  const response = await fetch(`https://api.github.com${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2026-03-10",
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${path}`);
+  return response.json();
+}
+
+/** Whether this is the repository whose webhook reports merges to us. */
+export function isConnectedRepo({ owner, repo }: Pick<Target, "owner" | "repo">): boolean {
+  return `${owner}/${repo}`.toLowerCase() === process.env.KYAUTA_REPO?.toLowerCase();
+}
+
+/** The author of a pull request or issue and, for pull requests, its state. */
+export async function getThread(target: Target): Promise<{ state: PullState; author?: Author }> {
+  const { owner, repo, type, number } = target;
+  let state: PullState = "unknown";
+  let author: Author | undefined;
   try {
-    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/pulls/${number}`, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) return "unknown";
-    const pull: { state: string; merged: boolean } = await response.json();
-    if (pull.merged) return "merged";
-    return pull.state === "open" ? "open" : "closed";
-  } catch {
-    return "unknown";
+    const kind = type === "pull" ? "pulls" : "issues";
+    const thread = (await github(`/repos/${owner}/${repo}/${kind}/${number}`)) as {
+      state: string;
+      merged?: boolean;
+      user: Author | null;
+    };
+    state = thread.merged ? "merged" : thread.state === "open" ? "open" : "closed";
+    if (thread.user) author = { id: thread.user.id, login: thread.user.login };
+  } catch (error) {
+    console.warn(String(error));
   }
+  if (!isConnectedRepo(target)) state = "unsupported";
+  return { state, author };
+}
+
+/** Comment on a pull request or issue. GitHub treats both as issues here. */
+export async function postComment(
+  { owner, repo, number }: Pick<Target, "owner" | "repo" | "number">,
+  body: string,
+): Promise<void> {
+  await github(`/repos/${owner}/${repo}/issues/${number}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body }),
+  });
 }

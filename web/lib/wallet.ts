@@ -5,6 +5,7 @@ import {
 } from "@stellar/freighter-api";
 import { type Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { PublicConfig } from "./config";
+import { toHex } from "./hex";
 import { TipError } from "./tip";
 
 /** Ask for the user's address, checking that the wallet is on our network. */
@@ -48,8 +49,4 @@ export async function signWithWallet(
   if (toHex(signed.hash()) !== toHex(transaction.hash()))
     throw new TipError("The wallet changed the transaction, so it was not sent.");
   return signed;
-}
-
-export function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }

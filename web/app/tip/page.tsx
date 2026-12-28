@@ -1,7 +1,9 @@
+import { after } from "next/server";
 import { type PublicConfig, publicConfig } from "../../lib/config";
-import { listEscrows } from "../../lib/db";
+import { findWallet, listEscrows } from "../../lib/db";
 import { readTip } from "../../lib/escrow";
-import { pullState } from "../../lib/github";
+import { getThread } from "../../lib/github";
+import { settle } from "../../lib/settle";
 import { parseTarget, fromStroops, targetUrl, TipError, type Target } from "../../lib/tip";
 import EscrowList, { type EscrowView } from "./EscrowList";
 import TipForm from "./TipForm";
@@ -50,10 +52,13 @@ export default async function TipPage({ searchParams }: Props) {
 
   const config = publicConfig();
   const isPull = target.type === "pull";
-  const [escrows, pull] = await Promise.all([
+  const [escrows, { state, author }] = await Promise.all([
     loadEscrows(target, config),
-    isPull ? pullState(target.owner, target.repo, target.number) : undefined,
+    getThread(target),
   ]);
+  const wallet = author && findWallet(author.id);
+  // GitHub doesn't resend failed webhooks, so catch up on anything that was missed.
+  after(() => settle(target, state === "merged"));
   return (
     <>
       <h1>🎁 Send a tip</h1>
@@ -69,7 +74,10 @@ export default async function TipPage({ searchParams }: Props) {
           ? "Public network: this sends real funds"
           : "Testnet: test XLM with no real value"}
       </p>
-      <TipForm target={target} config={config} pull={pull} />
+      <TipForm
+        target={target} config={config} pull={isPull ? state : undefined}
+        author={author?.login} wallet={wallet}
+      />
       <EscrowList escrows={escrows} config={config} />
     </>
   );

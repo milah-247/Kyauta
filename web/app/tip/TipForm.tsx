@@ -5,12 +5,13 @@ import { type FormEvent, useState } from "react";
 import type { PublicConfig } from "../../lib/config";
 import { buildEscrow, submitContractCall } from "../../lib/escrow";
 import type { PullState } from "../../lib/github";
+import { toHex } from "../../lib/hex";
 import { buildPayment, submitPayment, UnknownOutcomeError } from "../../lib/payment";
 import {
   checkAddress, checkAmount, checkNote, MAINNET_CAP_XLM, MAX_NOTE_LENGTH, type Target,
   type TipClaim, TipError, type TipMode,
 } from "../../lib/tip";
-import { connectWallet, signWithWallet, toHex } from "../../lib/wallet";
+import { connectWallet, signWithWallet } from "../../lib/wallet";
 
 type Step = "edit" | "review" | "sent" | "recorded";
 
@@ -19,13 +20,17 @@ interface Props {
   config: PublicConfig;
   /** Only set for pull requests. */
   pull?: PullState;
+  /** GitHub login of whoever opened the pull request or issue. */
+  author?: string;
+  /** The address the author linked with /wallet. */
+  wallet?: string;
 }
 
-export default function TipForm({ target, config, pull }: Props) {
+export default function TipForm({ target, config, pull, author, wallet }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<TipMode>("now");
   const [step, setStep] = useState<Step>("edit");
-  const [recipient, setRecipient] = useState("");
+  const [recipient, setRecipient] = useState(wallet ?? "");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [sender, setSender] = useState("");
@@ -203,7 +208,13 @@ export default function TipForm({ target, config, pull }: Props) {
             />
             When this pull request is merged
           </label>
-          {!canTipOnMerge && <p>This pull request is already {pull}, so you can only tip now.</p>}
+          {!canTipOnMerge && (
+            <p>
+              {pull === "unsupported"
+                ? "Kyauta isn't connected to this repository, so you can only tip now."
+                : `This pull request is already ${pull}, so you can only tip now.`}
+            </p>
+          )}
           {pull === "unknown" && onMerge && (
             <p>GitHub couldn&apos;t confirm that this pull request is open. Check it before you pay.</p>
           )}
@@ -216,6 +227,15 @@ export default function TipForm({ target, config, pull }: Props) {
           placeholder="G…" autoComplete="off" spellCheck={false} required
         />
       </label>
+      {author && (
+        <p className="hint">
+          {!wallet
+            ? `@${author} hasn't linked a wallet. They can comment "/wallet G..." with their address on GitHub.`
+            : recipient === wallet
+              ? `This is the address @${author} linked on GitHub.`
+              : `This is not the address @${author} linked on GitHub.`}
+        </p>
+      )}
       <label>
         Amount in XLM{config.network === "public" && ` (up to ${MAINNET_CAP_XLM})`}
         <input
