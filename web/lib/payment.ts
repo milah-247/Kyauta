@@ -30,7 +30,11 @@ async function loadAccount(server: Horizon.Server, address: string, ifMissing: s
 
 /** Check that both accounts can take part in a tip. Returns the sender's account. */
 export async function checkAccounts(config: PublicConfig, sender: string, recipient: string) {
-  if (sender === recipient) throw new TipError("You can't tip your own address.");
+  if (sender === recipient)
+    throw new TipError(
+      `You can't tip your own address. Freighter is using ${sender.slice(0, 8)}…${sender.slice(-4)}, ` +
+        "which is also the recipient. Switch accounts in Freighter, or change the recipient.",
+    );
 
   const server = new Horizon.Server(config.horizonUrl);
   const on = `on the ${config.network} network`;
