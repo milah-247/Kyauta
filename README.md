@@ -43,11 +43,11 @@ Contract: [`CDR2LFED4625K4NPW4WKDZTQA47JCZFHW5MKNPMRVWFMV4YLXVRRNBZY`](https://s
 | Transaction | Hash |
 |---|---|
 | Tip now, signed with Freighter | [`e933c8b9…`](https://stellar.expert/explorer/testnet/tx/e933c8b920a3adc7d3b49d5e4d67e90da65c879fcc166cacad8d163d00461a7d) |
-| Tip held in escrow | [`46989956…`](https://stellar.expert/explorer/testnet/tx/469899566a1c9eacd918900252506c1c9d8ad02c03506fc086dbe4c816928149) |
-| The same tip, released by a merge event | [`53747b73…`](https://stellar.expert/explorer/testnet/tx/53747b7321fae089863dd5b6b84cbc1e30bd529265a1f5be115d3e29e2986af8) |
+| Tip held in escrow, signed with Freighter | [`7abbcb4f…`](https://stellar.expert/explorer/testnet/tx/7abbcb4f9682ef6d1a1b6d6c1ef5876993739978310dc828f719ebb882b85fdd) |
+| The same tip, paid when [PR #3](https://github.com/milah-247/Kyauta/pull/3) was merged | [`24d76a1a…`](https://stellar.expert/explorer/testnet/tx/24d76a1a1dfe4a1edf0975141f3aa73e0801f4dcf129e4b63d17ecd1200b8484) |
 | Expired tip, refunded to the sender | [`c47e3f81…`](https://stellar.expert/explorer/testnet/tx/c47e3f81a3e745d14389b15c58cb448cf04dabf3f9d57c69ff8518067df1ca76) |
 
-**What has been tested:** the escrow and release above are real testnet transactions, but were made in an automated run with a test wallet and a simulated, correctly signed GitHub merge event. The full flow with a real merge on GitHub has not been run yet.
+**What has been tested:** the full flow, from linking a wallet on GitHub to a payout after a real merge, using the Freighter extension on testnet. The app was offline when PR #3 was merged, so GitHub's merge event was redelivered later, and the payout followed within seconds. The refund was run by a test script.
 
 ## Run it yourself
 
