@@ -124,9 +124,6 @@ Other safeguards:
 - GitHub doesn't resend failed webhooks. Missed payouts are made the next time someone opens the tip page, or when the webhook is redelivered, as long as the tip hasn't expired.
 - SQLite needs a host with a persistent disk, and a single server instance.
 
-## Credit
-
-The idea comes from [MergeTip](https://github.com/Xoulomon/MergeTip) by Xoulomon.
 
 ## Licence
 
