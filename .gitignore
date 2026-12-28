@@ -7,3 +7,7 @@ node_modules/
 *.db
 *.sqlite
 test_snapshots/
+
+# Local database
+web/data/
+*.tsbuildinfo
