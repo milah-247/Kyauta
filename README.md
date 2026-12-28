@@ -34,7 +34,7 @@ flowchart LR
 | Folder | What it is |
 |---|---|
 | [contracts/tip-escrow](contracts/tip-escrow) | Soroban escrow contract in Rust: `create`, `release`, `refund`, `get` |
-| [web](web) | Next.js app: tip page, `POST /api/tips`, GitHub webhook, SQLite database |
+| [web](web) | Next.js app: home page with a live tip feed, tip page, `POST /api/tips`, GitHub webhook, SQLite database |
 | [extension](extension) | Manifest V3 extension that adds the button. No keys, no special permissions |
 | [scripts](scripts) | Testnet deployment and a live smoke test |
 
@@ -123,7 +123,7 @@ Other safeguards:
 - The recipient's Stellar account must already be funded.
 - Escrow tips can't be cancelled early and can't have a note.
 - If the sender closes the page after paying but before the tip is recorded, the payment stands but Kyauta doesn't know about it. For an escrow tip, that means a merge won't release it, and the refund has to be made by calling the contract directly.
-- GitHub doesn't resend failed webhooks. Missed payouts are made the next time someone opens the tip page, or when the webhook is redelivered, as long as the tip hasn't expired.
+- GitHub doesn't resend failed webhooks. Missed payouts are made the next time someone opens the tip page, within about a minute if it is already open, or when the webhook is redelivered, as long as the tip hasn't expired.
 - SQLite needs a host with a persistent disk, and a single server instance.
 
 

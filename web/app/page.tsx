@@ -1,4 +1,7 @@
+import { after } from "next/server";
+import { type Activity, loadActivity, refreshStatuses } from "../lib/live";
 import LinkForm from "./LinkForm";
+import LiveTips from "./LiveTips";
 import {
   CONTRACT_URL, DEMO_LOCKED_URL, DEMO_PAID_URL, EXTENSION_URL, FREIGHTER_URL,
 } from "./links";
@@ -10,7 +13,19 @@ function Out({ href, children }: { href: string; children: string }) {
   return <a href={href} target="_blank" rel="noreferrer">{children}</a>;
 }
 
+/** The page is still useful without the feed, so a problem here only hides it. */
+function activity(): Activity | undefined {
+  try {
+    return loadActivity();
+  } catch (error) {
+    console.error("The live feed could not be loaded:", error);
+    return undefined;
+  }
+}
+
 export default function Home() {
+  const live = activity();
+  if (live) after(refreshStatuses);
   const testnet = process.env.STELLAR_NETWORK !== "public";
   return (
     <>
@@ -28,6 +43,8 @@ export default function Home() {
           <img src="/gift.svg" alt="An open gift box with a coin, a merge and code bursting out" width={512} height={512} />
         </div>
       </section>
+
+      {live && <LiveTips initial={live} />}
 
       <section className="wrap band" id="how">
         <h2>How a tip travels</h2>

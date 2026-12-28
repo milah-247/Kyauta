@@ -93,6 +93,34 @@ nav a:hover { text-decoration: underline; }
 .link-form button { flex: none; }
 .link-form p { min-height: 1.6em; margin-block: 0.4rem; font-size: 0.95rem; color: var(--gold); }
 
+/* Live tips */
+.live { padding-bottom: 0; }
+.live header, .escrows header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; }
+.pulse { display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; font-weight: 600; color: var(--good); }
+.pulse::before { content: ""; width: 0.6rem; height: 0.6rem; background: currentColor; border-radius: 50%; animation: pulse 2s infinite; }
+.pulse.off { color: var(--soft); }
+.pulse.off::before { animation: none; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin: 2rem 0; }
+.totals dt { color: var(--soft); }
+.totals dd { margin: 0; font: 700 clamp(1.75rem, 5vw, 3rem)/1.15 var(--display); }
+.totals small { font-size: 0.5em; font-weight: 500; color: var(--soft); }
+.feed { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
+.feed li {
+  display: grid; grid-template-columns: 8rem 1fr 9rem 7rem auto; align-items: center; gap: 0.25rem 1.25rem;
+  padding: 0.85rem 0.75rem; border-top: 1px solid var(--line);
+}
+.feed strong { font: 600 1.2rem/1.2 var(--display); }
+.feed .where { overflow-wrap: anywhere; }
+.feed small { display: block; font-size: 0.9rem; color: var(--soft); }
+.feed time { font-size: 0.95rem; color: var(--soft); }
+.status { font-weight: 600; color: var(--good); }
+.status.held { color: light-dark(#8a5200, var(--gold)); }
+.status.refunded { color: var(--soft); }
+.fresh { animation: fresh 4s ease-out; }
+@keyframes fresh { from { background: light-dark(#ffe3a3, #6b4410); } }
+.live .source, .live .empty { margin-top: 1rem; font-size: 0.95rem; color: var(--soft); }
+
 .steps { display: grid; margin: 2.5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
 .steps li {
   display: grid; grid-template-columns: 3.5rem 1fr minmax(0, 23rem); align-items: center;
@@ -135,10 +163,20 @@ figure { margin: 0; }
   display: grid; grid-template-columns: minmax(0, 23rem) minmax(0, 1fr); align-items: start;
   gap: clamp(1.5rem, 4vw, 3.5rem); padding-block: clamp(1.5rem, 5vw, 3.5rem);
 }
-.tip aside { padding: 1.75rem; color: var(--on-box); background: var(--box); border-radius: 0.75rem; }
-.tip aside img { display: block; width: 13rem; margin: -0.5rem auto 0.5rem; }
+.tip aside { position: sticky; top: 1.5rem; padding: 1.75rem; color: var(--on-box); background: var(--box); border-radius: 0.75rem; }
 .tip aside h1 { font-size: 2rem; }
 .tip aside a { color: var(--gold); }
+.gift-card {
+  position: relative; display: grid; gap: 0.35rem; margin-bottom: 1.25rem; padding: 1.25rem 1.25rem 1rem;
+  overflow: hidden; color: #2b130b; background: #fff3d9; border-left: 0.6rem solid var(--ribbon); border-radius: 0.6rem;
+}
+.gift-card img { position: absolute; top: 0.25rem; right: 0.25rem; width: 6rem; }
+.gift-card .amount { padding-right: 5.5rem; font: 700 2.5rem/1.1 var(--display); overflow-wrap: anywhere; }
+.gift-card .amount small { font-size: 0.5em; }
+.gift-card .blank { opacity: 0.45; }
+.gift-card p { padding-right: 5rem; }
+.gift-card blockquote { margin: 0.4rem 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.gift-card figcaption { margin-top: 0.6rem; padding-top: 0.6rem; font-size: 0.95rem; font-weight: 600; border-top: 1px dashed #c9a06a; }
 .thread { display: grid; gap: 0.2rem; margin-block: 1rem; overflow-wrap: anywhere; }
 .thread span { color: var(--on-box-soft); }
 .network { padding-top: 1rem; font-size: 0.95rem; color: var(--on-box-soft); border-top: 1px solid var(--box-line); }
@@ -158,6 +196,10 @@ fieldset p { grid-column: 1 / -1; color: var(--soft); }
 .choice:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
 .choice input { flex: none; width: 1.1rem; min-height: 1.1rem; margin: 0.25rem 0 0; accent-color: var(--ribbon); }
 .choice small { display: block; font-size: 0.9rem; font-weight: 400; color: var(--soft); }
+.panel label > small { font-size: 0.9rem; font-weight: 400; color: var(--soft); }
+.field-error { margin-top: -0.75rem; font-size: 0.95rem; color: var(--error); }
+.field-error:empty { display: none; }
+[aria-invalid="true"] { border-color: var(--error); }
 .hint { margin-top: -0.75rem; font-size: 0.95rem; color: var(--soft); }
 .presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: -0.65rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
@@ -168,6 +210,10 @@ fieldset p { grid-column: 1 / -1; color: var(--soft); }
 .panel dt, .panel dd { margin: 0; padding-block: 0.75rem; border-bottom: 1px solid var(--line); }
 .panel dt { padding-right: 1.5rem; color: var(--soft); }
 .panel dd { overflow-wrap: anywhere; }
+.review dd { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+button.edit { flex: none; min-height: 2rem; padding: 0.3rem 0.6rem; color: var(--link); background: none; border: 0; text-decoration: underline; }
+button.edit:hover:not(:disabled) { background: var(--tint); }
+.panel h2 { font-size: 1.35rem; }
 .panel dl dd:first-of-type { font: 600 1.5rem/1.2 var(--display); }
 .panel .escrows { margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid var(--line); }
 .escrows h2 { font-size: 1.35rem; }
@@ -181,10 +227,22 @@ fieldset p { grid-column: 1 / -1; color: var(--soft); }
   .hero img { max-width: 24rem; margin-inline: auto; }
   .steps li { grid-template-columns: 2.5rem 1fr; }
   .steps figure { grid-column: 2; }
-  .tip aside img { display: none; }
+  .tip aside { position: static; }
+  .feed li { grid-template-columns: 1fr auto; }
+  .feed .where { grid-column: 1 / -1; grid-row: 2; }
+  .feed .status { text-align: right; }
+  .feed time { grid-column: 1; }
+  .feed a { justify-self: end; }
+  .feed li:nth-child(n + 6) { display: none; }
 }
 @media (max-width: 30rem) {
   .link-form div { display: grid; }
   fieldset { grid-template-columns: 1fr; }
+  .totals { gap: 1rem; }
+  .totals dt { font-size: 0.9rem; line-height: 1.3; }
+  .totals div { display: flex; flex-direction: column; justify-content: space-between; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .pulse::before, .fresh { animation: none; }
+}

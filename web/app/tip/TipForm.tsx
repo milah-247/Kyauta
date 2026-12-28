@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { PublicConfig } from "../../lib/config";
 import { buildEscrow, submitContractCall } from "../../lib/escrow";
 import type { PullState } from "../../lib/github";
@@ -13,9 +13,22 @@ import {
   type TipClaim, TipError, type TipMode,
 } from "../../lib/tip";
 import { connectWallet, signWithWallet } from "../../lib/wallet";
+import TipCard from "./TipCard";
 
 const PRESETS = ["1", "2", "5"];
 
+/** The message for a value that breaks a rule, or nothing if it is fine or still empty. */
+function problem(value: string, check: () => unknown): string | undefined {
+  if (!value) return undefined;
+  try {
+    check();
+    return undefined;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+type Field = "mode" | "recipient" | "amount" | "note";
 type Step = "edit" | "review" | "sent" | "recorded";
 
 interface Props {
@@ -27,9 +40,13 @@ interface Props {
   author?: string;
   /** The address the author linked with /wallet. */
   wallet?: string;
+  /** Shown above the gift card. */
+  heading: ReactNode;
+  /** Shown below the form. */
+  children: ReactNode;
 }
 
-export default function TipForm({ target, config, pull, author, wallet }: Props) {
+export default function TipForm({ target, config, pull, author, wallet, heading, children }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<TipMode>("now");
   const [step, setStep] = useState<Step>("edit");
@@ -40,6 +57,16 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
   const [claim, setClaim] = useState<TipClaim>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [addressLeft, setAddressLeft] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const editing = useRef<Field>(undefined);
+
+  // Coming back from the review to change one thing: go straight to it.
+  useEffect(() => {
+    if (step !== "edit" || !editing.current) return;
+    form.current?.querySelector<HTMLElement>(`[name="${editing.current}"]:not([type="radio"]), [name="${editing.current}"]:checked`)?.focus();
+    editing.current = undefined;
+  }, [step]);
 
   // Pick up a payment that was sent before but never recorded.
   useEffect(() => {
@@ -149,6 +176,41 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
     setStep("edit");
   }
 
+  function edit(field?: Field) {
+    editing.current = field;
+    setError("");
+    setStep("edit");
+  }
+
+  const editButton = (field: Field, name: string) => (
+    <button className="edit" disabled={!!busy} onClick={() => edit(field)} aria-label={`Change the ${name}`}>
+      Edit
+    </button>
+  );
+
+  // Once a tip is signed, the card shows what was signed.
+  const shown = claim ?? { amount, recipient, note, mode };
+  const layout = (content: ReactNode) => (
+    <>
+      <aside>
+        {heading}
+        <TipCard
+          amount={shown.amount} recipient={shown.recipient} note={shown.note} mode={shown.mode}
+          login={wallet && shown.recipient === wallet ? author : undefined}
+        />
+        <p className={`network ${config.network}`}>
+          {config.network === "public"
+            ? "Public network: this sends real funds"
+            : "Testnet: test XLM with no real value"}
+        </p>
+      </aside>
+      <div className="panel">
+        {content}
+        {children}
+      </div>
+    </>
+  );
+
   const message = (
     <div aria-live="polite">
       {busy && <p className="message">{busy}</p>}
@@ -157,7 +219,7 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
   );
 
   if (claim && (step === "sent" || step === "recorded"))
-    return (
+    return layout(
       <section>
         {step === "recorded" && (
           <p className="message success">
@@ -189,24 +251,25 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
             <button onClick={() => run(() => record(claim))}>Check and record this tip</button>
           </div>
         )}
-      </section>
+      </section>,
     );
 
   if (step === "review")
-    return (
+    return layout(
       <section>
-        <dl>
+        <h2>Check your tip</h2>
+        <dl className="review">
           <dt>Amount</dt>
-          <dd>{amount} XLM</dd>
+          <dd>{amount} XLM {editButton("amount", "amount")}</dd>
           <dt>To</dt>
-          <dd><code>{recipient}</code></dd>
+          <dd><code>{recipient}</code> {editButton("recipient", "recipient")}</dd>
           <dt>From</dt>
           <dd><code>{sender}</code></dd>
           <dt>Network</dt>
           <dd>{config.network === "public" ? "Public (real funds)" : "Testnet"}</dd>
           <dt>Paid</dt>
-          <dd>{onMerge ? "When this pull request is merged" : "Now"}</dd>
-          {!onMerge && note && (<><dt>Note</dt><dd>{note}</dd></>)}
+          <dd><span>{onMerge ? "When this pull request is merged" : "Now"}</span> {pull && canTipOnMerge && editButton("mode", "payment time")}</dd>
+          {!onMerge && (<><dt>Note</dt><dd><span>{note || "None"}</span> {editButton("note", "note")}</dd></>)}
         </dl>
         <p>
           {onMerge
@@ -215,28 +278,31 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
         </p>
         {message}
         <div className="actions">
-          <button className="secondary" disabled={!!busy} onClick={() => { setError(""); setStep("edit"); }}>
+          <button className="secondary" disabled={!!busy} onClick={() => edit()}>
             Back
           </button>
           <button disabled={!!busy} onClick={send}>
             {config.network === "public" ? "Send real funds" : "Confirm and sign"}
           </button>
         </div>
-      </section>
+      </section>,
     );
 
-  return (
-    <form onSubmit={review}>
+  const addressProblem = addressLeft ? problem(recipient, () => checkAddress(recipient, "recipient")) : undefined;
+  const amountProblem = problem(amount, () => checkAmount(amount, config.network));
+
+  return layout(
+    <form onSubmit={review} ref={form}>
       {pull && (
         <fieldset>
           <legend>When to pay</legend>
           <label className="choice">
-            <input type="radio" name="mode" checked={!onMerge} onChange={() => setMode("now")} />
+            <input type="radio" name="mode" value="now" checked={!onMerge} onChange={() => setMode("now")} />
             <span>Now<small>Sent straight to their wallet</small></span>
           </label>
           <label className="choice">
             <input
-              type="radio" name="mode" checked={onMerge} disabled={!canTipOnMerge}
+              type="radio" name="mode" value="merge" checked={onMerge} disabled={!canTipOnMerge}
               onChange={() => setMode("merge")}
             />
             <span>
@@ -259,10 +325,12 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
       <label>
         Recipient&apos;s Stellar address
         <input
-          value={recipient} onChange={(e) => setRecipient(e.target.value.trim())}
+          name="recipient" value={recipient} onChange={(e) => setRecipient(e.target.value.trim())}
+          onBlur={() => setAddressLeft(true)} aria-invalid={!!addressProblem}
           placeholder="G…" autoComplete="off" spellCheck={false} required
         />
       </label>
+      <div className="field-error" aria-live="polite">{addressProblem}</div>
       {author && (
         <p className="hint">
           {!wallet
@@ -275,10 +343,12 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
       <label>
         Amount in XLM{config.network === "public" && ` (up to ${MAINNET_CAP_XLM})`}
         <input
-          value={amount} onChange={(e) => setAmount(e.target.value.trim())}
+          name="amount" value={amount} onChange={(e) => setAmount(e.target.value.trim())}
+          aria-invalid={!!amountProblem}
           inputMode="decimal" placeholder="1" autoComplete="off" required
         />
       </label>
+      <div className="field-error" aria-live="polite">{amountProblem}</div>
       <div className="presets" role="group" aria-label="Common amounts">
         {PRESETS.map((preset) => (
           <button
@@ -292,11 +362,12 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
       {!onMerge && (
         <label>
           Note (optional, will be public)
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_NOTE_LENGTH} rows={2} />
+          <textarea name="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_NOTE_LENGTH} rows={2} />
+          <small>{MAX_NOTE_LENGTH - note.length} characters left</small>
         </label>
       )}
       {message}
       <button disabled={!!busy}>Connect Freighter and review</button>
-    </form>
+    </form>,
   );
 }

@@ -1,11 +1,28 @@
 import { after } from "next/server";
 import { publicConfig } from "../../../lib/config";
 import { hasTip, saveTip } from "../../../lib/db";
+import { STATUS } from "../../../lib/escrow";
 import { getThread } from "../../../lib/github";
+import { catchUp, loadEscrows } from "../../../lib/live";
 import { settle } from "../../../lib/settle";
+import { parseTarget, TipError } from "../../../lib/tip";
 import { VerifyError, verifyTip } from "../../../lib/verify";
 
 const MAX_BODY_LENGTH = 4_000;
+
+/** The escrow tips for one pull request, polled by the tip page. */
+export async function GET(request: Request): Promise<Response> {
+  try {
+    const target = parseTarget(Object.fromEntries(new URL(request.url).searchParams));
+    const escrows = await loadEscrows(target, publicConfig());
+    if (escrows.some((escrow) => escrow.chain?.status === STATUS.open)) after(() => catchUp(target));
+    return Response.json(escrows, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    if (error instanceof TipError) return Response.json({ error: error.message }, { status: 400 });
+    console.error("GET /api/tips failed:", error);
+    return Response.json({ error: "Something went wrong on the server." }, { status: 500 });
+  }
+}
 
 /** Record a tip, once it has been verified on chain. */
 export async function POST(request: Request): Promise<Response> {
