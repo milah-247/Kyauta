@@ -40,7 +40,7 @@ export default function Home() {
             <LinkForm />
             {testnet && <p className="quiet">Running on Stellar testnet, with test XLM only.</p>}
           </div>
-          <img src="/gift.svg" alt="An open gift box with a coin, a merge and code bursting out" width={512} height={512} />
+          <img src="/gift.svg" alt="A black gift box tied with a gold ribbon" width={512} height={512} />
         </div>
       </section>
 

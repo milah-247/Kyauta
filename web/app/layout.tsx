@@ -30,8 +30,9 @@ export default function Layout({ children }: { children: ReactNode }) {
               Kyauta
             </Link>
             <nav aria-label="Main">
-              <Link href="/#how">How it works</Link>
-              <Link href="/#start">Get started</Link>
+              {/* Plain links: Next.js ignores a second click on the same section. */}
+              <a href="/#how">How it works</a>
+              <a href="/#start">Get started</a>
               <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
             </nav>
           </div>

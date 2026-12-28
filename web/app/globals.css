@@ -1,18 +1,19 @@
-/* Colours come from the logo: a brown box, red ribbon and gold glow. */
+/* Colours come from the logo: a black box tied with a gold ribbon. */
 :root {
   color-scheme: light dark;
-  --box: #2b130b;
-  --box-line: #5b3422;
-  --gold: #ffc54d;
-  --on-box: #fff7ec;
-  --on-box-soft: #e3cdbd;
-  --bg: light-dark(#ffffff, #160b07);
-  --tint: light-dark(#fbeee6, #24120b);
-  --text: light-dark(#2b130b, #fbefe6);
-  --soft: light-dark(#6d5145, #c9afa0);
-  --line: light-dark(#e2cfc4, #4a2c1f);
-  --ribbon: #c91f33;
-  --link: light-dark(#b01529, #ff8d98);
+  --box: #0b0906;
+  --box-line: #4a3c1c;
+  --gold: #d4a537;
+  --shine: linear-gradient(135deg, #fae496, #d4a537 65%, #c09031);
+  --on-box: #fbf6e9;
+  --on-box-soft: #c9bea6;
+  --bg: light-dark(#ffffff, #15120c);
+  --tint: light-dark(#f7f2e5, #211c12);
+  --text: light-dark(#17130b, #f6f0e1);
+  --soft: light-dark(#655b47, #b9ad94);
+  --line: light-dark(#ddd4be, #3b321f);
+  --accent: light-dark(#8a5f16, #d4a537);
+  --link: light-dark(#7a5208, #e8c364);
   --good: light-dark(#0b6e4f, #6fd3ab);
   --error: light-dark(#a3121f, #ff9d92);
   --body: var(--font-body), system-ui, sans-serif;
@@ -30,7 +31,7 @@ p { margin: 0; text-wrap: pretty; }
 a { color: var(--link); text-underline-offset: 0.2em; }
 code { font-size: 0.9em; overflow-wrap: anywhere; }
 img { max-width: 100%; height: auto; }
-:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .wrap { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
 .band { padding-block: clamp(3.5rem, 8vw, 6rem); }
 
@@ -39,16 +40,16 @@ button {
   min-height: 2.875rem;
   padding: 0.6rem 1.25rem;
   font: 600 1rem/1.2 var(--body);
-  color: #fff;
-  background: var(--ribbon);
-  border: 1px solid var(--ribbon);
+  color: #0b0906;
+  background: var(--gold);
+  border: 1px solid light-dark(#a87c22, #d4a537);
   border-radius: 0.5rem;
   cursor: pointer;
 }
-button:hover:not(:disabled) { background: #a81527; }
+button:hover:not(:disabled) { background: #e8c15f; }
 button.secondary { color: var(--text); background: transparent; border-color: var(--line); }
 button.secondary:hover:not(:disabled), button[aria-pressed="true"] { background: var(--tint); }
-button[aria-pressed="true"] { border-color: var(--ribbon); }
+button[aria-pressed="true"] { border-color: var(--accent); }
 button:disabled { opacity: 0.6; cursor: default; }
 input, textarea {
   width: 100%;
@@ -57,12 +58,14 @@ input, textarea {
   font: 400 1rem/1.4 var(--body);
   color: var(--text);
   background: var(--bg);
-  border: 1px solid light-dark(#a58777, #7d5a49);
+  border: 1px solid light-dark(#8f8570, #746a50);
   border-radius: 0.5rem;
 }
 
 /* Header and footer */
-.site-header { color: var(--on-box); background: var(--box); }
+/* Always dark, so gold stands out on them. */
+.site-header, .site-footer, .hero, .tip aside { --accent: var(--gold); }
+.site-header { color: var(--on-box); background: var(--box); border-bottom: 1px solid var(--box-line); }
 .site-header .wrap, .site-footer .wrap {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 0.5rem 2rem; padding-block: 1rem;
@@ -75,7 +78,7 @@ nav a:hover { text-decoration: underline; }
   font: 600 1.5rem/1 var(--display); color: inherit; text-decoration: none;
 }
 .brand img { border-radius: 0.5rem; outline: 1px solid var(--box-line); }
-.site-footer { color: var(--on-box-soft); background: var(--box); }
+.site-footer { color: var(--on-box-soft); background: var(--box); border-top: 1px solid var(--box-line); }
 .site-footer .wrap { padding-block: 2rem; }
 
 /* Home */
@@ -89,7 +92,7 @@ nav a:hover { text-decoration: underline; }
 .quiet { font-size: 0.95rem; color: var(--on-box-soft); }
 .link-form label { display: block; margin-bottom: 0.4rem; font-weight: 600; }
 .link-form div { display: flex; gap: 0.6rem; }
-.link-form input { flex: 1; color: #2b130b; background: #fff; border-color: #fff; }
+.link-form input { flex: 1; color: #17130b; background: #fff; border-color: #fff; }
 .link-form button { flex: none; }
 .link-form p { min-height: 1.6em; margin-block: 0.4rem; font-size: 0.95rem; color: var(--gold); }
 
@@ -115,10 +118,10 @@ nav a:hover { text-decoration: underline; }
 .feed small { display: block; font-size: 0.9rem; color: var(--soft); }
 .feed time { font-size: 0.95rem; color: var(--soft); }
 .status { font-weight: 600; color: var(--good); }
-.status.held { color: light-dark(#8a5200, var(--gold)); }
+.status.held { color: var(--accent); }
 .status.refunded { color: var(--soft); }
 .fresh { animation: fresh 4s ease-out; }
-@keyframes fresh { from { background: light-dark(#ffe3a3, #6b4410); } }
+@keyframes fresh { from { background: light-dark(#fae496, #5c4715); } }
 .live .source, .live .empty { margin-top: 1rem; font-size: 0.95rem; color: var(--soft); }
 
 .steps { display: grid; margin: 2.5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
@@ -128,7 +131,7 @@ nav a:hover { text-decoration: underline; }
 }
 .steps li::before {
   counter-increment: step; content: counter(step);
-  font: 700 2.75rem/1 var(--display); color: var(--ribbon);
+  font: 700 2.75rem/1 var(--display); color: var(--accent);
 }
 .steps h3 { margin-bottom: 0.4rem; }
 .steps p { max-width: 32rem; color: var(--soft); }
@@ -138,7 +141,7 @@ figure { margin: 0; }
 .comment > :last-child { display: block; padding: 0.9rem; }
 .options { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem; }
 .options span { padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
-.options .picked { font-weight: 600; background: var(--tint); border-color: var(--ribbon); }
+.options .picked { font-weight: 600; background: var(--tint); border-color: var(--accent); }
 
 .escrow { background: var(--tint); }
 .escrow .wrap {
@@ -165,18 +168,19 @@ figure { margin: 0; }
 }
 .tip aside { position: sticky; top: 1.5rem; padding: 1.75rem; color: var(--on-box); background: var(--box); border-radius: 0.75rem; }
 .tip aside h1 { font-size: 2rem; }
+.tip aside { border: 1px solid var(--box-line); }
 .tip aside a { color: var(--gold); }
 .gift-card {
   position: relative; display: grid; gap: 0.35rem; margin-bottom: 1.25rem; padding: 1.25rem 1.25rem 1rem;
-  overflow: hidden; color: #2b130b; background: #fff3d9; border-left: 0.6rem solid var(--ribbon); border-radius: 0.6rem;
+  color: #0b0906; background: var(--shine); border-radius: 0.6rem;
 }
-.gift-card img { position: absolute; top: 0.25rem; right: 0.25rem; width: 6rem; }
+.gift-card img { position: absolute; top: 1.1rem; right: 1.1rem; width: 4rem; }
 .gift-card .amount { padding-right: 5.5rem; font: 700 2.5rem/1.1 var(--display); overflow-wrap: anywhere; }
 .gift-card .amount small { font-size: 0.5em; }
-.gift-card .blank { opacity: 0.45; }
+.gift-card .blank { opacity: 0.6; }
 .gift-card p { padding-right: 5rem; }
 .gift-card blockquote { margin: 0.4rem 0 0; overflow-wrap: anywhere; white-space: pre-line; }
-.gift-card figcaption { margin-top: 0.6rem; padding-top: 0.6rem; font-size: 0.95rem; font-weight: 600; border-top: 1px dashed #c9a06a; }
+.gift-card figcaption { margin-top: 0.6rem; padding-top: 0.6rem; font-size: 0.95rem; font-weight: 600; border-top: 1px dashed #0b090680; }
 .thread { display: grid; gap: 0.2rem; margin-block: 1rem; overflow-wrap: anywhere; }
 .thread span { color: var(--on-box-soft); }
 .network { padding-top: 1rem; font-size: 0.95rem; color: var(--on-box-soft); border-top: 1px solid var(--box-line); }
@@ -191,10 +195,10 @@ fieldset p { grid-column: 1 / -1; color: var(--soft); }
   display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.9rem 1rem;
   border: 1px solid var(--line); border-radius: 0.5rem; cursor: pointer;
 }
-.choice:has(:checked) { background: var(--tint); border-color: var(--ribbon); }
+.choice:has(:checked) { background: var(--tint); border-color: var(--accent); }
 .choice:has(:disabled) { opacity: 0.6; cursor: default; }
-.choice:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
-.choice input { flex: none; width: 1.1rem; min-height: 1.1rem; margin: 0.25rem 0 0; accent-color: var(--ribbon); }
+.choice:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.choice input { flex: none; width: 1.1rem; min-height: 1.1rem; margin: 0.25rem 0 0; accent-color: var(--accent); }
 .choice small { display: block; font-size: 0.9rem; font-weight: 400; color: var(--soft); }
 .panel label > small { font-size: 0.9rem; font-weight: 400; color: var(--soft); }
 .field-error { margin-top: -0.75rem; font-size: 0.95rem; color: var(--error); }
