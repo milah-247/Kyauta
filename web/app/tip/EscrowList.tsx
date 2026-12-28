@@ -1,28 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { PublicConfig } from "../../lib/config";
 import { buildRefund, STATUS, submitContractCall } from "../../lib/escrow";
+import type { EscrowView } from "../../lib/live";
 import { UnknownOutcomeError } from "../../lib/payment";
-import { TipError } from "../../lib/tip";
+import { type Target, TipError, tipPath } from "../../lib/tip";
 import { connectWallet, signWithWallet } from "../../lib/wallet";
-
-export interface EscrowView {
-  contractId: string;
-  tipId: string;
-  /** Missing if the contract could not be read. */
-  chain?: {
-    sender: string;
-    recipient: string;
-    /** In XLM. */
-    amount: string;
-    status: number;
-    /** Unix time in seconds. */
-    expiry: number;
-    expired: boolean;
-  };
-}
+import { usePolling } from "../usePolling";
 
 function describe({ status, expiry, expired }: NonNullable<EscrowView["chain"]>): string {
   if (status === STATUS.released) return "Paid to the recipient";
@@ -31,7 +17,28 @@ function describe({ status, expiry, expired }: NonNullable<EscrowView["chain"]>)
   return expired ? `Expired on ${date} UTC` : `Waiting for the merge, until ${date} UTC`;
 }
 
-export default function EscrowList({ escrows, config }: { escrows: EscrowView[]; config: PublicConfig }) {
+const isWaiting = ({ chain }: EscrowView) => !chain || chain.status === STATUS.open;
+
+interface Props {
+  escrows: EscrowView[];
+  config: PublicConfig;
+  target: Target;
+}
+
+/** The escrow tips for this pull request. Updates by itself until all are paid or refunded. */
+export default function EscrowList({ escrows: initial, config, target }: Props) {
+  // Tips seen waiting while this page was open, to point out when they are paid.
+  const waited = useRef(new Set<string>());
+  const [watch, setWatch] = useState(true);
+  const { data: escrows, online } = usePolling(
+    tipPath(target).replace("/tip", "/api/tips"), initial, watch && initial.length > 0,
+  );
+  for (const escrow of escrows) if (isWaiting(escrow)) waited.current.add(escrow.tipId);
+  const justPaid = (escrow: EscrowView) =>
+    escrow.chain?.status === STATUS.released && waited.current.has(escrow.tipId);
+  // The link to the payout arrives a moment after the payout itself.
+  const pending = escrows.some((escrow) => isWaiting(escrow) || (justPaid(escrow) && !escrow.payoutTx));
+  if (watch !== pending) setWatch(pending);
   const router = useRouter();
   const [active, setActive] = useState("");
   const [busy, setBusy] = useState("");
@@ -67,7 +74,10 @@ export default function EscrowList({ escrows, config }: { escrows: EscrowView[];
 
   return (
     <section className="escrows">
-      <h2>Tips in escrow for this pull request</h2>
+      <header>
+        <h2>Tips on merge for this pull request</h2>
+        {watch && <p className={online ? "pulse" : "pulse off"} role="status">{online ? "Live" : "Reconnecting…"}</p>}
+      </header>
       <ul>
         {escrows.map((escrow) => (
           <li key={`${escrow.contractId}-${escrow.tipId}`}>
@@ -75,7 +85,17 @@ export default function EscrowList({ escrows, config }: { escrows: EscrowView[];
               <>
                 <strong>{escrow.chain.amount} XLM</strong>
                 <span>To <code>{escrow.chain.recipient}</code></span>
-                <span>{describe(escrow.chain)}</span>
+                <span className={justPaid(escrow) ? "message success" : undefined} aria-live="polite">
+                  {justPaid(escrow) ? "Merged and paid to the recipient" : describe(escrow.chain)}
+                </span>
+                {escrow.payoutTx && (
+                  <a
+                    href={`https://stellar.expert/explorer/${config.network}/tx/${escrow.payoutTx}`}
+                    target="_blank" rel="noreferrer"
+                  >
+                    View the payout
+                  </a>
+                )}
                 {escrow.chain.status === STATUS.open && escrow.chain.expired && (
                   <button
                     className="secondary" disabled={!!busy}
@@ -86,7 +106,7 @@ export default function EscrowList({ escrows, config }: { escrows: EscrowView[];
                 )}
               </>
             ) : (
-              <span>Tip {escrow.tipId}: could not be read from the network. Reload to try again.</span>
+              <span>Tip {escrow.tipId}: could not be read from the network. Trying again…</span>
             )}
             {active === escrow.tipId && (
               <div aria-live="polite">

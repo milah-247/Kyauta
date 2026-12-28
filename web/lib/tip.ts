@@ -46,6 +46,24 @@ export function parseTarget(input: Record<string, unknown>): Target {
   return { owner, repo, type, number };
 }
 
+/** Read a pasted GitHub link to a pull request or issue. */
+export function parseGithubLink(link: string): Target {
+  const match = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+)\/([^/\s]+)\/(pull|issues)\/(\d+)(?:[/?#]\S*)?$/i.exec(
+    link.trim(),
+  );
+  if (!match)
+    throw new TipError(
+      "Paste the full link to a pull request or issue, like https://github.com/owner/repo/pull/12.",
+    );
+  const [, owner, repo, kind, number] = match;
+  return parseTarget({ owner, repo, type: kind.toLowerCase() === "pull" ? "pull" : "issue", number });
+}
+
+/** The address of the tip page for a pull request or issue. */
+export function tipPath({ owner, repo, type, number }: Target): string {
+  return `/tip?${new URLSearchParams({ owner, repo, type, number: String(number) })}`;
+}
+
 export function targetUrl({ owner, repo, type, number }: Target): string {
   return `https://github.com/${owner}/${repo}/${type === "pull" ? "pull" : "issues"}/${number}`;
 }

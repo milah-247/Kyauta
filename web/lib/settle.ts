@@ -62,7 +62,9 @@ async function settleOne(
   if (!chain) markSettled(tip.id);
   if (chain?.status === STATUS.refunded) markSettled(tip.id);
   if (chain?.status === STATUS.released) {
-    await postComment(target, releaseComment(tip, await confirmedTx(tip, config), config));
+    const tx = await confirmedTx(tip, config);
+    await postComment(target, releaseComment(tip, tx, config));
+    if (!tx) setReleaseTx(tip.id, null); // so the site never links to a failed attempt
     markSettled(tip.id);
   }
 }

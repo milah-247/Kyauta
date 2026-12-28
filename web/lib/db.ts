@@ -18,9 +18,14 @@ export interface Tip {
 export interface EscrowRecord {
   contractId: string;
   tipId: string;
+  /** The transaction that paid the tip out, once that is confirmed. */
+  payoutTx?: string;
 }
 
 let db: Database.Database | undefined;
+
+// Until a tip is settled, release_tx is only the latest attempt.
+const PAYOUT_TX = "CASE WHEN settled = 1 THEN release_tx END";
 
 function open(): Database.Database {
   if (db) return db;
@@ -54,6 +59,12 @@ function open(): Database.Database {
       ALTER TABLE tips ADD COLUMN announced INTEGER NOT NULL DEFAULT 1;
       ALTER TABLE tips ADD COLUMN settled INTEGER NOT NULL DEFAULT 1;
     `);
+  // Added with the live feed. An escrow tip without a status hasn't been read from the contract yet.
+  if (!columns.some((column) => column.name === "status"))
+    db.exec(`
+      ALTER TABLE tips ADD COLUMN status INTEGER;
+      ALTER TABLE tips ADD COLUMN checked_at INTEGER NOT NULL DEFAULT 0;
+    `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS wallets (
       github_id INTEGER PRIMARY KEY,
@@ -75,27 +86,92 @@ export function saveTip(tip: Tip): boolean {
   const { owner, repo, type, number } = tip.target;
   const result = open()
     .prepare(
-      `INSERT INTO tips (tx_hash, network, owner, repo, type, number, sender, recipient, stroops, note, contract_id, tip_id, announced, settled)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0) ON CONFLICT DO NOTHING`,
+      `INSERT INTO tips (tx_hash, network, owner, repo, type, number, sender, recipient, stroops, note, contract_id, tip_id, status, announced, settled)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0) ON CONFLICT DO NOTHING`,
     )
     .run(
       tip.txHash, tip.network, owner.toLowerCase(), repo.toLowerCase(), type, number,
       tip.sender, tip.recipient, tip.stroops.toString(), tip.note,
       tip.escrow?.contractId ?? null, tip.escrow?.tipId ?? null,
+      tip.escrow ? 0 : null, // verified as open just before this
     );
   return result.changes === 1;
 }
 
 /** The latest escrow tips recorded for a pull request, newest first. */
 export function listEscrows({ owner, repo, type, number }: Target, network: string): EscrowRecord[] {
-  return open()
+  const rows = open()
     .prepare(
-      `SELECT contract_id AS contractId, tip_id AS tipId FROM tips
+      `SELECT contract_id AS contractId, tip_id AS tipId, ${PAYOUT_TX} AS payoutTx FROM tips
        WHERE owner = ? AND repo = ? AND type = ? AND number = ? AND network = ?
          AND tip_id IS NOT NULL
        ORDER BY id DESC LIMIT 20`,
     )
-    .all(owner.toLowerCase(), repo.toLowerCase(), type, number, network) as EscrowRecord[];
+    .all(owner.toLowerCase(), repo.toLowerCase(), type, number, network) as (EscrowRecord & { payoutTx: string | null })[];
+  return rows.map(({ payoutTx, ...tip }) => (payoutTx ? { ...tip, payoutTx } : tip));
+}
+
+/** A recorded tip as listed in the live feed. */
+export interface RecentTip {
+  id: number;
+  txHash: string;
+  owner: string;
+  repo: string;
+  type: "pull" | "issue";
+  number: number;
+  recipient: string;
+  stroops: string;
+  /** The contract's status, or null for a tip that was paid directly. */
+  status: number | null;
+  payoutTx: string | null;
+  /** UTC, as "YYYY-MM-DD HH:MM:SS". */
+  createdAt: string;
+}
+
+// Escrow tips are left out until their status has been read from the contract.
+const KNOWN = "network = ? AND (tip_id IS NULL OR status IS NOT NULL)";
+
+export function listRecent(network: string, limit: number): RecentTip[] {
+  return open()
+    .prepare(
+      `SELECT id, tx_hash AS txHash, owner, repo, type, number, recipient, stroops, status,
+              ${PAYOUT_TX} AS payoutTx, created_at AS createdAt
+       FROM tips WHERE ${KNOWN} ORDER BY id DESC LIMIT ?`,
+    )
+    .all(network, limit) as RecentTip[];
+}
+
+/** How many tips were recorded, and the stroops that were paid or still wait in escrow. */
+export function sumTips(network: string): { count: number; paid: string; held: string } {
+  return open()
+    .prepare(
+      `SELECT COUNT(*) AS count,
+              CAST(COALESCE(SUM(CASE WHEN status IS NULL OR status = 1 THEN CAST(stroops AS INTEGER) END), 0) AS TEXT) AS paid,
+              CAST(COALESCE(SUM(CASE WHEN status = 0 THEN CAST(stroops AS INTEGER) END), 0) AS TEXT) AS held
+       FROM tips WHERE ${KNOWN}`,
+    )
+    .get(network) as { count: number; paid: string; held: string };
+}
+
+/** Escrow tips that were not closed when last checked, least recently checked first. */
+export function listOpenEscrows(network: string, limit: number): EscrowRecord[] {
+  return open()
+    .prepare(
+      `SELECT contract_id AS contractId, tip_id AS tipId FROM tips
+       WHERE network = ? AND tip_id IS NOT NULL AND (status IS NULL OR status = 0)
+       ORDER BY checked_at, id DESC LIMIT ?`,
+    )
+    .all(network, limit) as EscrowRecord[];
+}
+
+/** Remember a tip's status in the contract. Without one, only note that we looked. */
+export function setStatus({ contractId, tipId }: EscrowRecord, status?: number): void {
+  open()
+    .prepare(
+      `UPDATE tips SET checked_at = ?, status = COALESCE(?, status)
+       WHERE contract_id = ? AND tip_id = ?`,
+    )
+    .run(Date.now(), status ?? null, contractId, tipId);
 }
 
 /** A recorded tip that still needs a comment or a payout. */
@@ -125,7 +201,7 @@ export function listUnsettled({ owner, repo, type, number }: Target, network: st
     .all(owner.toLowerCase(), repo.toLowerCase(), type, number, network) as UnsettledTip[];
 }
 
-export function setReleaseTx(id: number, txHash: string): void {
+export function setReleaseTx(id: number, txHash: string | null): void {
   open().prepare("UPDATE tips SET release_tx = ? WHERE id = ?").run(txHash, id);
 }
 

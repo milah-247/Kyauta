@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fae496"/><stop offset=".5" stop-color="#d4a537"/><stop offset="1" stop-color="#8a5f16"/></linearGradient><radialGradient id="glow"><stop stop-color="#d4a537" stop-opacity=".5"/><stop offset=".55" stop-color="#d4a537" stop-opacity=".14"/><stop offset="1" stop-color="#d4a537" stop-opacity="0"/></radialGradient></defs>
+<circle cx="64" cy="64" r="64" fill="url(#glow)"/>
+<ellipse cx="64" cy="112" rx="44" ry="4" fill="#000" opacity=".55"/>
+<g fill="#f3d57c"><path opacity="1" d="M12 30Q12.64 33.36 16 34Q12.64 34.64 12 38Q11.36 34.64 8 34Q11.36 33.36 12 30Z"/><path opacity="1" d="M116 15Q116.8 19.2 121 20Q116.8 20.8 116 25Q115.2 20.8 111 20Q115.2 19.2 116 15Z"/><path opacity="0.7" d="M64 5.5Q64.4 7.6 66.5 8Q64.4 8.4 64 10.5Q63.6 8.4 61.5 8Q63.6 7.6 64 5.5Z"/><path opacity="0.6" d="M20 11.8Q20.352 13.648 22.2 14Q20.352 14.352 20 16.2Q19.648 14.352 17.8 14Q19.648 13.648 20 11.8Z"/><path opacity="0.6" d="M108 37.8Q108.352 39.648 110.2 40Q108.352 40.352 108 42.2Q107.648 40.352 105.8 40Q107.648 39.648 108 37.8Z"/><path opacity="0.5" d="M10 69.8Q10.352 71.648 12.2 72Q10.352 72.352 10 74.2Q9.648 72.352 7.8 72Q9.648 71.648 10 69.8Z"/><path opacity="0.8" d="M119 63Q119.48 65.52 122 66Q119.48 66.48 119 69Q118.52 66.48 116 66Q118.52 65.52 119 63Z"/><path opacity="0.7" d="M15 93Q15.48 95.52 18 96Q15.48 96.48 15 99Q14.52 96.48 12 96Q14.52 95.52 15 93Z"/><path opacity="0.5" d="M114 95.8Q114.352 97.648 116.2 98Q114.352 98.352 114 100.2Q113.648 98.352 111.8 98Q113.648 97.648 114 95.8Z"/></g>
+<rect x="28" y="60" width="72" height="48" rx="4" fill="#1c1710" stroke="url(#g)" stroke-width="2"/>
+<rect x="23" y="50" width="82" height="16" rx="3" fill="#262016" stroke="url(#g)" stroke-width="2"/>
+<rect x="58" y="50" width="12" height="58" fill="url(#g)"/>
+<g fill="none" stroke="url(#g)" stroke-width="8"><path d="M62 48C55 33 46 24 38 24C33 24 30 28 30 33C30 42 44 48 62 48Z"/><path d="M66 48C73 33 82 24 90 24C95 24 98 28 98 33C98 42 84 48 66 48Z"/></g>
+<circle cx="64" cy="48" r="7" fill="url(#g)"/>
+</svg>

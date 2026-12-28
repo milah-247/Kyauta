@@ -8,7 +8,9 @@ vi.mock("next/server", () => ({ after: () => {} }));
 
 import { POST } from "../app/api/tips/route";
 import { listEscrows } from "../lib/db";
-import { checkAmount, fromStroops, parseTarget, tipMemo, toStroops } from "../lib/tip";
+import {
+  checkAmount, fromStroops, parseGithubLink, parseTarget, tipMemo, tipPath, toStroops,
+} from "../lib/tip";
 
 const sender = Keypair.random().publicKey();
 const recipient = Keypair.random().publicKey();
@@ -202,4 +204,21 @@ test.each<[string, (e: Escrow) => void, number, string]>([
   const result = await post();
   expect(result.status).toBe(status);
   expect(result.body.error).toContain(message);
+});
+
+test("GitHub links are understood", () => {
+  for (const link of [
+    "https://github.com/octo-org/hello/pull/12", " github.com/octo-org/hello/pull/12/files ",
+    "https://www.github.com/octo-org/hello/pull/12#issuecomment-1",
+  ]) {
+    expect(parseGithubLink(link)).toEqual(target);
+  }
+  const issue = parseGithubLink("https://github.com/octo-org/hello/issues/7?x=1");
+  expect(tipPath(issue)).toBe("/tip?owner=octo-org&repo=hello&type=issue&number=7");
+  for (const link of [
+    "", "hello", "https://github.com/octo-org/hello", "https://github.com/octo-org/hello/pulls",
+    "https://evil.example/github.com/octo-org/hello/pull/12", "https://github.com/a/b/pull/12abc",
+  ]) {
+    expect(() => parseGithubLink(link)).toThrow();
+  }
 });

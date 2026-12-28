@@ -1,4 +1,6 @@
-# 🎁 Kyauta
+<img src="web/public/logo.svg" alt="" width="160">
+
+# Kyauta
 
 Kyauta ("gift") lets anyone tip open-source contributors on [Stellar](https://stellar.org), straight from a GitHub pull request or issue. Built for Stellar Hacks: Full Orbit.
 
@@ -10,7 +12,7 @@ Reviews, triage, docs and small fixes often go unpaid, and sending a small payme
 ## How it works
 
 1. A contributor comments `/wallet G...` on GitHub to link their Stellar address.
-2. A sender clicks the 🎁 Kyauta button on the pull request or issue. The contributor's address is already filled in.
+2. A sender clicks the Kyauta button on the pull request or issue. The contributor's address is already filled in.
 3. The sender picks when to pay, and signs in Freighter:
    - **Now:** XLM goes straight to the contributor.
    - **When this pull request is merged:** XLM waits in a Soroban escrow contract. Merging releases it, with nothing more for the sender to do. If there's no merge within 30 days, the sender can take it back.
@@ -32,7 +34,7 @@ flowchart LR
 | Folder | What it is |
 |---|---|
 | [contracts/tip-escrow](contracts/tip-escrow) | Soroban escrow contract in Rust: `create`, `release`, `refund`, `get` |
-| [web](web) | Next.js app: tip page, `POST /api/tips`, GitHub webhook, SQLite database |
+| [web](web) | Next.js app: home page with a live tip feed, tip page, `POST /api/tips`, GitHub webhook, SQLite database |
 | [extension](extension) | Manifest V3 extension that adds the button. No keys, no special permissions |
 | [scripts](scripts) | Testnet deployment and a live smoke test |
 
@@ -69,7 +71,7 @@ npm run dev
 ```
 
 Switch Freighter to Test Net, fund your account with Friendbot, and open
-<http://localhost:3000/tip?owner=OWNER&repo=REPO&type=pull&number=1> with a real repository and number. "Tip now" works from here. Steps 3 and 4 add tip on merge and the button.
+<http://localhost:3000/tip?owner=OWNER&repo=REPO&type=pull&number=1> with a real repository and number. "Tip now" works from here. You can also paste a GitHub link on the home page. Steps 3 and 4 add tip on merge and the button.
 
 **3. Connect a GitHub repository.** Set these in `web/.env`, never in `.env.example`:
 
@@ -121,7 +123,7 @@ Other safeguards:
 - The recipient's Stellar account must already be funded.
 - Escrow tips can't be cancelled early and can't have a note.
 - If the sender closes the page after paying but before the tip is recorded, the payment stands but Kyauta doesn't know about it. For an escrow tip, that means a merge won't release it, and the refund has to be made by calling the contract directly.
-- GitHub doesn't resend failed webhooks. Missed payouts are made the next time someone opens the tip page, or when the webhook is redelivered, as long as the tip hasn't expired.
+- GitHub doesn't resend failed webhooks. Missed payouts are made the next time someone opens the tip page, within about a minute if it is already open, or when the webhook is redelivered, as long as the tip hasn't expired.
 - SQLite needs a host with a persistent disk, and a single server instance.
 
 
