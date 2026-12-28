@@ -1,0 +1,17 @@
+#kyauta-button {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  padding: 10px 16px;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  color: #fff;
+  text-decoration: none;
+  background: #0b6e4f;
+  border: 1px solid #ffffff4d;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px #0000004d;
+}
+#kyauta-button:hover { background: #095a41; }
+#kyauta-button:focus-visible { outline: 3px solid #58c79c; outline-offset: 2px; }
+@media print { #kyauta-button { display: none; } }
