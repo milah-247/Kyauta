@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { PublicConfig } from "../../lib/config";
 import { buildEscrow, submitContractCall } from "../../lib/escrow";
 import type { PullState } from "../../lib/github";
 import { toHex } from "../../lib/hex";
 import { buildPayment, submitPayment, UnknownOutcomeError } from "../../lib/payment";
+import { clearPending, loadPending, savePending } from "../../lib/pending";
 import {
   checkAddress, checkAmount, checkNote, MAINNET_CAP_XLM, MAX_NOTE_LENGTH, type Target,
   type TipClaim, TipError, type TipMode,
@@ -37,6 +38,15 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
   const [claim, setClaim] = useState<TipClaim>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+
+  // Pick up a payment that was sent before but never recorded.
+  useEffect(() => {
+    const pending = loadPending(config.network, target);
+    if (!pending) return;
+    setClaim(pending);
+    setStep("sent");
+    // The page sends new objects on every refresh; this should only run once.
+  }, []);
 
   const onMerge = mode === "merge";
   // Without a future merge, an escrowed tip would only sit there until it expires.
@@ -87,10 +97,14 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
       };
 
       setBusy("Sending your tip…");
+      savePending(config.network, sent);
       try {
         await (onMerge ? submitContractCall : submitPayment)(config, signed);
       } catch (e) {
-        if (!(e instanceof UnknownOutcomeError)) throw e;
+        if (!(e instanceof UnknownOutcomeError)) {
+          clearPending(config.network, target);
+          throw e;
+        }
         setClaim(sent);
         setStep("sent");
         throw new TipError(
@@ -121,8 +135,16 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
       const body = await response?.json().catch(() => undefined);
       throw new TipError(body?.error ?? "Could not reach the Kyauta server.");
     }
+    clearPending(config.network, target);
     setStep("recorded");
     router.refresh(); // show the new tip in the escrow list
+  }
+
+  function startAgain() {
+    clearPending(config.network, target);
+    setClaim(undefined);
+    setError("");
+    setStep("edit");
   }
 
   const message = (
@@ -142,6 +164,12 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
               : `${claim.amount} XLM sent and verified on chain. Thank you!`}
           </p>
         )}
+        {step === "sent" && !busy && (
+          <p>
+            Your {claim.amount} XLM tip was signed, but Kyauta hasn&apos;t recorded it yet. Check it
+            before you send another one.
+          </p>
+        )}
         {message}
         <p>
           Transaction:{" "}
@@ -154,7 +182,10 @@ export default function TipForm({ target, config, pull, author, wallet }: Props)
           </a>
         </p>
         {step === "sent" && !busy && (
-          <button onClick={() => run(() => record(claim))}>Check and record this tip</button>
+          <div className="actions">
+            <button className="secondary" onClick={startAgain}>Discard</button>
+            <button onClick={() => run(() => record(claim))}>Check and record this tip</button>
+          </div>
         )}
       </section>
     );
