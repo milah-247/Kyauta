@@ -10,16 +10,17 @@ import { fromStroops, type Target } from "./tip";
 import { toHex } from "./hex";
 
 // One run at a time: the oracle account can only send one transaction at once,
-// and overlapping runs could comment twice.
-let queue: Promise<unknown> = Promise.resolve();
+// and overlapping runs could comment twice. Kept on globalThis because Next.js
+// can load this file separately for each route, and they must share one queue.
+const shared = globalThis as { kyautaQueue?: Promise<unknown> };
 
 /**
  * Do whatever is still outstanding for the tips on a pull request or issue.
  * Every step is checked and remembered, so running this again is always safe.
  */
 export function settle(target: Target, merged: boolean): Promise<void> {
-  const run = queue.then(() => settleAll(target, merged));
-  queue = run.catch(() => {});
+  const run = (shared.kyautaQueue ?? Promise.resolve()).then(() => settleAll(target, merged));
+  shared.kyautaQueue = run.catch(() => {});
   return run;
 }
 
