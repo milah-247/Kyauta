@@ -1,17 +1,29 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import type { PublicConfig } from "../../lib/config";
+import { buildEscrow, submitContractCall } from "../../lib/escrow";
+import type { PullState } from "../../lib/github";
 import { buildPayment, submitPayment, UnknownOutcomeError } from "../../lib/payment";
 import {
   checkAddress, checkAmount, checkNote, MAINNET_CAP_XLM, MAX_NOTE_LENGTH, type Target,
-  type TipClaim, TipError,
+  type TipClaim, TipError, type TipMode,
 } from "../../lib/tip";
 import { connectWallet, signWithWallet, toHex } from "../../lib/wallet";
 
 type Step = "edit" | "review" | "sent" | "recorded";
 
-export default function TipForm({ target, config }: { target: Target; config: PublicConfig }) {
+interface Props {
+  target: Target;
+  config: PublicConfig;
+  /** Only set for pull requests. */
+  pull?: PullState;
+}
+
+export default function TipForm({ target, config, pull }: Props) {
+  const router = useRouter();
+  const [mode, setMode] = useState<TipMode>("now");
   const [step, setStep] = useState<Step>("edit");
   const [recipient, setRecipient] = useState("");
   const [amount, setAmount] = useState("");
@@ -20,6 +32,15 @@ export default function TipForm({ target, config }: { target: Target; config: Pu
   const [claim, setClaim] = useState<TipClaim>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+
+  const onMerge = mode === "merge";
+  // Without a future merge, an escrowed tip would only sit there until it expires.
+  const canTipOnMerge = pull === "open" || pull === "unknown";
+
+  const build = (from: string) =>
+    onMerge
+      ? buildEscrow(config, { target, sender: from, recipient, amount })
+      : buildPayment(config, { target, sender: from, recipient, amount, note });
 
   /** Run one step, showing progress and turning failures into a message. */
   async function run(action: () => Promise<void>) {
@@ -44,7 +65,7 @@ export default function TipForm({ target, config }: { target: Target; config: Pu
       const address = await connectWallet(config);
       setBusy("Checking both accounts…");
       // Built again when signing; this run is to report problems early.
-      await buildPayment(config, { target, sender: address, recipient, amount, note });
+      await build(address);
       setSender(address);
       setStep("review");
     });
@@ -53,13 +74,16 @@ export default function TipForm({ target, config }: { target: Target; config: Pu
   const send = () =>
     run(async () => {
       setBusy("Waiting for your signature in Freighter…");
-      const payment = await buildPayment(config, { target, sender, recipient, amount, note });
-      const signed = await signWithWallet(config, payment, sender);
-      const sent = { target, sender, recipient, amount, note, txHash: toHex(signed.hash()) };
+      const signed = await signWithWallet(config, await build(sender), sender);
+      const sent = {
+        mode, target, sender, recipient, amount,
+        note: onMerge ? "" : note,
+        txHash: toHex(signed.hash()),
+      };
 
       setBusy("Sending your tip…");
       try {
-        await submitPayment(config, signed);
+        await (onMerge ? submitContractCall : submitPayment)(config, signed);
       } catch (e) {
         if (!(e instanceof UnknownOutcomeError)) throw e;
         setClaim(sent);
@@ -75,17 +99,25 @@ export default function TipForm({ target, config }: { target: Target; config: Pu
 
   async function record(sent: TipClaim) {
     setBusy("Verifying on chain…");
-    const response = await fetch("/api/tips", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(sent),
-    }).catch(() => undefined);
+    const post = () =>
+      fetch("/api/tips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sent),
+      }).catch(() => undefined);
+    let response = await post();
+    // 404: the server's Stellar node may be a ledger behind the browser's.
+    for (let i = 0; response?.status === 404 && i < 3; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      response = await post();
+    }
     // 409: an earlier attempt was recorded, but its answer never reached us.
     if (response?.status !== 201 && response?.status !== 409) {
       const body = await response?.json().catch(() => undefined);
       throw new TipError(body?.error ?? "Could not reach the Kyauta server.");
     }
     setStep("recorded");
+    router.refresh(); // show the new tip in the escrow list
   }
 
   const message = (
@@ -100,7 +132,9 @@ export default function TipForm({ target, config }: { target: Target; config: Pu
       <section>
         {step === "recorded" && (
           <p className="message success">
-            {claim.amount} XLM sent and verified on chain. Thank you!
+            {claim.mode === "merge"
+              ? `${claim.amount} XLM is in escrow, verified on chain. It will be paid when this pull request is merged.`
+              : `${claim.amount} XLM sent and verified on chain. Thank you!`}
           </p>
         )}
         {message}
@@ -132,9 +166,15 @@ export default function TipForm({ target, config }: { target: Target; config: Pu
           <dd><code>{sender}</code></dd>
           <dt>Network</dt>
           <dd>{config.network === "public" ? "Public (real funds)" : "Testnet"}</dd>
-          {note && (<><dt>Note</dt><dd>{note}</dd></>)}
+          <dt>Paid</dt>
+          <dd>{onMerge ? "When this pull request is merged" : "Now"}</dd>
+          {!onMerge && note && (<><dt>Note</dt><dd>{note}</dd></>)}
         </dl>
-        <p>Payments can&apos;t be undone. Check the address before you sign.</p>
+        <p>
+          {onMerge
+            ? "Your XLM is held by the escrow contract. If the pull request isn't merged within 30 days, you can get it back here. You can't cancel before then."
+            : "Payments can't be undone. Check the address before you sign."}
+        </p>
         {message}
         <div className="actions">
           <button className="secondary" disabled={!!busy} onClick={() => { setError(""); setStep("edit"); }}>
@@ -149,6 +189,26 @@ export default function TipForm({ target, config }: { target: Target; config: Pu
 
   return (
     <form onSubmit={review}>
+      {pull && (
+        <fieldset>
+          <legend>When to pay</legend>
+          <label className="choice">
+            <input type="radio" name="mode" checked={!onMerge} onChange={() => setMode("now")} />
+            Now
+          </label>
+          <label className="choice">
+            <input
+              type="radio" name="mode" checked={onMerge} disabled={!canTipOnMerge}
+              onChange={() => setMode("merge")}
+            />
+            When this pull request is merged
+          </label>
+          {!canTipOnMerge && <p>This pull request is already {pull}, so you can only tip now.</p>}
+          {pull === "unknown" && onMerge && (
+            <p>GitHub couldn&apos;t confirm that this pull request is open. Check it before you pay.</p>
+          )}
+        </fieldset>
+      )}
       <label>
         Recipient&apos;s Stellar address
         <input
@@ -163,10 +223,12 @@ export default function TipForm({ target, config }: { target: Target; config: Pu
           inputMode="decimal" placeholder="1" autoComplete="off" required
         />
       </label>
-      <label>
-        Note (optional, will be public)
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_NOTE_LENGTH} rows={2} />
-      </label>
+      {!onMerge && (
+        <label>
+          Note (optional, will be public)
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_NOTE_LENGTH} rows={2} />
+        </label>
+      )}
       {message}
       <button disabled={!!busy}>Connect Freighter and review</button>
     </form>

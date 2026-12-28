@@ -1,7 +1,9 @@
+import { rpc, scValToNative, type Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { PublicConfig } from "./config";
 import type { Tip } from "./db";
+import { type EscrowTip, isCreateCall, readTip, STATUS } from "./escrow";
 import {
-  checkAddress, checkAmount, checkNote, parseTarget, TipError, tipMemo, toStroops,
+  checkAddress, checkAmount, checkNote, escrowReference, parseTarget, TipError, tipMemo, toStroops,
 } from "./tip";
 
 /** Verification failure, with the HTTP status to answer with. */
@@ -46,7 +48,7 @@ async function horizon<T>(config: PublicConfig, path: string): Promise<T> {
 
 /**
  * Check a claimed tip against the ledger. Nothing in the claim is trusted: the
- * transaction must be exactly the payment our tip page builds for it.
+ * transaction must be exactly what our tip page builds for it.
  */
 export async function verifyTip(input: unknown, config: PublicConfig): Promise<Tip> {
   if (typeof input !== "object" || input === null)
@@ -54,8 +56,9 @@ export async function verifyTip(input: unknown, config: PublicConfig): Promise<T
   const body = input as Record<string, unknown>;
 
   let tip: Tip;
+  const { mode, txHash } = body;
   try {
-    const { txHash } = body;
+    if (mode !== "now" && mode !== "merge") throw new TipError("The mode must be now or merge.");
     if (typeof txHash !== "string" || !/^[0-9a-f]{64}$/.test(txHash))
       throw new TipError("The transaction hash must be 64 lowercase hex characters.");
     tip = {
@@ -67,11 +70,18 @@ export async function verifyTip(input: unknown, config: PublicConfig): Promise<T
       stroops: checkAmount(body.amount, config.network),
       note: checkNote(body.note ?? ""),
     };
+    if (mode === "merge" && tip.target.type !== "pull")
+      throw new TipError("Only pull requests can be tipped on merge.");
+    // Contract calls carry no memo, so nothing would prove who wrote the note.
+    if (mode === "merge" && tip.note) throw new TipError("Tips on merge can't have a note.");
   } catch (error) {
     if (error instanceof TipError) throw new VerifyError(400, error.message);
     throw error;
   }
+  return mode === "merge" ? verifyEscrow(tip, config) : verifyPayment(tip, config);
+}
 
+async function verifyPayment(tip: Tip, config: PublicConfig): Promise<Tip> {
   const tx = await horizon<HorizonTransaction>(config, `/transactions/${tip.txHash}`);
   // A fee-bump transaction can be looked up by two hashes, which would let one
   // payment be recorded twice. Our page never creates them.
@@ -95,4 +105,40 @@ export async function verifyTip(input: unknown, config: PublicConfig): Promise<T
   if (toStroops(payment.amount) !== tip.stroops)
     throw new VerifyError(422, "The amount does not match.");
   return tip;
+}
+
+async function verifyEscrow(tip: Tip, config: PublicConfig): Promise<Tip> {
+  const unreachable = () => {
+    throw new VerifyError(502, "Could not reach the Stellar network. Try again shortly.");
+  };
+  const pending = `This transaction is not on the ${config.network} network yet.`;
+
+  const tx = await new rpc.Server(config.rpcUrl).getTransaction(tip.txHash).catch(unreachable);
+  if (tx.status === rpc.Api.GetTransactionStatus.NOT_FOUND) throw new VerifyError(404, pending);
+  if (tx.status === rpc.Api.GetTransactionStatus.FAILED)
+    throw new VerifyError(422, "This transaction failed on chain.");
+  if (tx.feeBump) throw new VerifyError(422, "Fee-bump transactions are not supported.");
+
+  const call = TransactionBuilder.fromXDR(
+    tx.envelopeXdr.toXDR("base64"),
+    config.networkPassphrase,
+  ) as Transaction;
+  if (!tx.returnValue || !isCreateCall(call, config.contractId))
+    throw new VerifyError(422, "This transaction did not create a Kyauta escrow tip.");
+
+  // `create` returns the tip's id. The contract, not the claim, says what is in it.
+  const tipId = String(scValToNative(tx.returnValue));
+  const stored: EscrowTip | undefined = await readTip(config, config.contractId, tipId).catch(
+    unreachable,
+  );
+  if (!stored) throw new VerifyError(404, pending);
+  if (stored.reference !== escrowReference(tip.target))
+    throw new VerifyError(422, "This tip was not made for this pull request.");
+  if (stored.sender !== tip.sender) throw new VerifyError(422, "The sender does not match.");
+  if (stored.recipient !== tip.recipient)
+    throw new VerifyError(422, "The recipient does not match.");
+  if (stored.amount !== tip.stroops) throw new VerifyError(422, "The amount does not match.");
+  if (stored.status !== STATUS.open)
+    throw new VerifyError(422, "This tip has already been paid out or refunded.");
+  return { ...tip, escrow: { contractId: config.contractId, tipId } };
 }

@@ -1,6 +1,34 @@
-import { publicConfig } from "../../lib/config";
-import { parseTarget, targetUrl, TipError, type Target } from "../../lib/tip";
+import { type PublicConfig, publicConfig } from "../../lib/config";
+import { listEscrows } from "../../lib/db";
+import { readTip } from "../../lib/escrow";
+import { pullState } from "../../lib/github";
+import { parseTarget, fromStroops, targetUrl, TipError, type Target } from "../../lib/tip";
+import EscrowList, { type EscrowView } from "./EscrowList";
 import TipForm from "./TipForm";
+
+/** Escrow tips for this target, with their current state read from the contract. */
+function loadEscrows(target: Target, config: PublicConfig): Promise<EscrowView[]> {
+  return Promise.all(
+    listEscrows(target, config.network).map(async (record) => {
+      const tip = await readTip(config, record.contractId, record.tipId).catch((error) => {
+        console.error(error);
+        return undefined;
+      });
+      if (!tip) return record;
+      return {
+        ...record,
+        chain: {
+          sender: tip.sender,
+          recipient: tip.recipient,
+          amount: fromStroops(tip.amount),
+          status: tip.status,
+          expiry: Number(tip.expiry),
+          expired: Date.now() / 1000 >= Number(tip.expiry),
+        },
+      };
+    }),
+  );
+}
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -21,6 +49,11 @@ export default async function TipPage({ searchParams }: Props) {
   }
 
   const config = publicConfig();
+  const isPull = target.type === "pull";
+  const [escrows, pull] = await Promise.all([
+    loadEscrows(target, config),
+    isPull ? pullState(target.owner, target.repo, target.number) : undefined,
+  ]);
   return (
     <>
       <h1>🎁 Send a tip</h1>
@@ -29,14 +62,15 @@ export default async function TipPage({ searchParams }: Props) {
         <a href={targetUrl(target)} target="_blank" rel="noreferrer">
           {target.owner}/{target.repo}#{target.number}
         </a>{" "}
-        ({target.type === "pull" ? "pull request" : "issue"})
+        ({isPull ? "pull request" : "issue"})
       </p>
       <p className={`network ${config.network}`}>
         {config.network === "public"
           ? "Public network: this sends real funds"
           : "Testnet: test XLM with no real value"}
       </p>
-      <TipForm target={target} config={config} />
+      <TipForm target={target} config={config} pull={pull} />
+      <EscrowList escrows={escrows} config={config} />
     </>
   );
 }

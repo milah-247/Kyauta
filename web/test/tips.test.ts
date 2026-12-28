@@ -1,11 +1,17 @@
-import { Keypair, Networks } from "@stellar/stellar-sdk";
+import {
+  Account, Asset, Contract, Keypair, nativeToScVal, Networks, rpc,
+  TransactionBuilder,
+} from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { POST } from "../app/api/tips/route";
-import { checkAmount, parseTarget, tipMemo, toStroops } from "../lib/tip";
+import { listEscrows } from "../lib/db";
+import { checkAmount, fromStroops, parseTarget, tipMemo, toStroops } from "../lib/tip";
 
 const sender = Keypair.random().publicKey();
 const recipient = Keypair.random().publicKey();
 const target = { owner: "octo-org", repo: "hello", type: "pull" as const, number: 12 };
+
+const contractId = Asset.native().contractId(Networks.TESTNET); // any valid contract id
 
 let counter = 0;
 let claim: Record<string, unknown>;
@@ -17,10 +23,12 @@ beforeEach(() => {
   vi.stubEnv("STELLAR_NETWORK", "testnet");
   vi.stubEnv("NETWORK_PASSPHRASE", Networks.TESTNET);
   vi.stubEnv("HORIZON_URL", "https://horizon.test");
+  vi.stubEnv("RPC_URL", "https://rpc.test");
+  vi.stubEnv("CONTRACT_ID", contractId);
   vi.stubEnv("DATABASE_PATH", ":memory:");
 
   const txHash = (++counter).toString(16).padStart(64, "0");
-  claim = { target, sender, recipient, amount: "1.5", note: "Thanks!", txHash };
+  claim = { mode: "now", target, sender, recipient, amount: "1.5", note: "Thanks!", txHash };
   const memo = Buffer.from(tipMemo(target, "Thanks!")).toString("base64");
   tx = { hash: txHash, successful: true, memo_type: "hash", memo };
   operations = [
@@ -33,6 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 async function post(body: unknown = claim) {
@@ -86,6 +95,9 @@ test.each([
   ["recipient", { recipient: "GABC" }],
   ["amount", { amount: "0" }],
   ["note", { note: "x".repeat(201) }],
+  ["mode", { mode: "later" }],
+  ["issue on merge", { mode: "merge", note: "", target: { ...target, type: "issue" } }],
+  ["note on merge", { mode: "merge" }],
   ["target", { target: null }],
 ])("rejects malformed input: %s", async (_name, change) => {
   expect((await post({ ...claim, ...change })).status).toBe(400);
@@ -114,4 +126,77 @@ test("targets are validated", () => {
   for (const bad of [{ owner: "a/b" }, { repo: ".." }, { type: "x" }, { number: "1.5" }, { number: "" }]) {
     expect(() => parseTarget({ ...target, ...bad })).toThrow();
   }
+});
+
+test("stroops are formatted as XLM", () => {
+  expect([1n, 5_000_000n, 10_000_000n, 1_000_000_000n].map(fromStroops)).toEqual([
+    "0.0000001", "0.5", "1", "100",
+  ]);
+});
+
+// Tips on merge: the RPC server is faked, but transactions and values are real XDR.
+const u32 = (value: number) => nativeToScVal(value, { type: "u32" });
+
+interface Escrow {
+  call: { contract: string; fn: string; copies: number };
+  tx: { status: string; feeBump: boolean };
+  stored: Record<string, unknown> | undefined;
+}
+
+function fakeEscrow(change: (escrow: Escrow) => void = () => {}): string {
+  const tipId = BigInt(++counter);
+  Object.assign(claim, { mode: "merge", note: "" });
+  const escrow: Escrow = {
+    call: { contract: contractId, fn: "create", copies: 1 },
+    tx: { status: "SUCCESS", feeBump: false },
+    stored: {
+      sender, recipient, amount: 15_000_000n, expiry: 1n, reference: "octo-org/hello#12", status: u32(0),
+    },
+  };
+  change(escrow);
+
+  const builder = new TransactionBuilder(new Account(sender, "1"), {
+    fee: "100", networkPassphrase: Networks.TESTNET,
+  }).setTimeout(0);
+  for (let i = 0; i < escrow.call.copies; i++)
+    builder.addOperation(new Contract(escrow.call.contract).call(escrow.call.fn));
+  vi.spyOn(rpc.Server.prototype, "getTransaction").mockResolvedValue({
+    ...escrow.tx,
+    envelopeXdr: builder.build().toEnvelope(),
+    returnValue: nativeToScVal(tipId, { type: "u64" }),
+  } as never);
+  vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockResolvedValue(
+    (escrow.stored
+      ? { result: { retval: nativeToScVal(escrow.stored) } }
+      : { error: "HostError: Error(Contract, #1)" }) as never,
+  );
+  return tipId.toString();
+}
+
+test("records an escrow tip with its contract id, once", async () => {
+  const tipId = fakeEscrow();
+  expect((await post()).status).toBe(201);
+  expect((await post()).status).toBe(409);
+  expect(listEscrows({ ...target, owner: "Octo-Org" }, "testnet")[0]).toEqual({ contractId, tipId });
+  // The same escrow tip claimed through another hash.
+  expect((await post({ ...claim, txHash: "f".repeat(64) })).status).toBe(409);
+});
+
+test.each<[string, (e: Escrow) => void, number, string]>([
+  ["not found yet", (e) => (e.tx.status = "NOT_FOUND"), 404, "not on the testnet"],
+  ["failed", (e) => (e.tx.status = "FAILED"), 422, "failed on chain"],
+  ["fee-bump", (e) => (e.tx.feeBump = true), 422, "Fee-bump"],
+  ["other contract", (e) => (e.call.contract = Asset.native().contractId(Networks.PUBLIC)), 422, "did not create"],
+  ["other function", (e) => (e.call.fn = "refund"), 422, "did not create"],
+  ["contract state lags", (e) => (e.stored = undefined), 404, "not on the testnet"],
+  ["other PR", (e) => (e.stored!.reference = "octo-org/hello#13"), 422, "not made for this"],
+  ["wrong sender", (e) => (e.stored!.sender = recipient), 422, "sender"],
+  ["wrong recipient", (e) => (e.stored!.recipient = sender), 422, "recipient"],
+  ["wrong amount", (e) => (e.stored!.amount = 14_999_999n), 422, "amount"],
+  ["already closed", (e) => (e.stored!.status = u32(1)), 422, "already been paid"],
+])("rejects an escrow claim that does not match: %s", async (_name, change, status, message) => {
+  fakeEscrow(change);
+  const result = await post();
+  expect(result.status).toBe(status);
+  expect(result.body.error).toContain(message);
 });

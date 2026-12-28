@@ -11,8 +11,12 @@ export interface Target {
   number: number;
 }
 
+/** Pay straight away, or hold the tip in escrow until the pull request is merged. */
+export type TipMode = "now" | "merge";
+
 /** What the browser reports to POST /api/tips after paying. */
 export interface TipClaim {
+  mode: TipMode;
   target: Target;
   sender: string;
   recipient: string;
@@ -55,6 +59,12 @@ export function toStroops(amount: unknown): bigint {
   return stroops;
 }
 
+/** Format stroops as XLM, without trailing zeros. */
+export function fromStroops(stroops: bigint): string {
+  const digits = stroops.toString().padStart(8, "0");
+  return `${digits.slice(0, -7)}.${digits.slice(-7)}`.replace(/\.?0+$/, "");
+}
+
 export function checkAmount(amount: unknown, network: string): bigint {
   const stroops = toStroops(amount);
   if (network === "public" && stroops > toStroops(MAINNET_CAP_XLM))
@@ -72,6 +82,11 @@ export function checkNote(note: unknown): string {
   if (typeof note !== "string" || note.length > MAX_NOTE_LENGTH)
     throw new TipError(`The note can be at most ${MAX_NOTE_LENGTH} characters.`);
   return note;
+}
+
+/** The contract's name for a pull request. GitHub names are case-insensitive. */
+export function escrowReference({ owner, repo, number }: Target): string {
+  return `${owner}/${repo}#${number}`.toLowerCase();
 }
 
 /**

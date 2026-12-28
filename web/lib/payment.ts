@@ -1,4 +1,4 @@
-// Building and submitting the "tip now" payment, in the browser.
+// Account checks, and the "tip now" payment.
 import {
   Asset, Horizon, Memo, Operation, type Transaction, TransactionBuilder,
 } from "@stellar/stellar-sdk";
@@ -6,8 +6,8 @@ import type { PublicConfig } from "./config";
 import { type Target, TipError, tipMemo } from "./tip";
 
 /** The most we offer per transaction, in stroops (0.001 XLM). Usually far less is charged. */
-const MAX_FEE = "10000";
-const SIGNING_WINDOW_SECS = 300;
+export const MAX_FEE = "10000";
+export const SIGNING_WINDOW_SECS = 300;
 
 /** The network did not say whether the payment went through. */
 export class UnknownOutcomeError extends Error {}
@@ -28,19 +28,17 @@ async function loadAccount(server: Horizon.Server, address: string, ifMissing: s
   }
 }
 
-export async function buildPayment(
-  config: PublicConfig,
-  tip: { target: Target; sender: string; recipient: string; amount: string; note: string },
-): Promise<Transaction> {
-  if (tip.sender === tip.recipient) throw new TipError("You can't tip your own address.");
+/** Check that both accounts can take part in a tip. Returns the sender's account. */
+export async function checkAccounts(config: PublicConfig, sender: string, recipient: string) {
+  if (sender === recipient) throw new TipError("You can't tip your own address.");
 
   const server = new Horizon.Server(config.horizonUrl);
   const on = `on the ${config.network} network`;
   const [source, destination] = await Promise.all([
-    loadAccount(server, tip.sender, `Your account isn't funded ${on} yet. Add some XLM first.`),
+    loadAccount(server, sender, `Your account isn't funded ${on} yet. Add some XLM first.`),
     loadAccount(
       server,
-      tip.recipient,
+      recipient,
       `The recipient's account isn't funded ${on}, so it can't receive this tip. ` +
         "Ask them to activate it by adding at least 1 XLM, then try again. Nothing was sent.",
     ),
@@ -51,7 +49,14 @@ export async function buildPayment(
       "This address needs its own memo, which usually means it belongs to an exchange. " +
         "Ask the recipient for a personal wallet address. Nothing was sent.",
     );
+  return source;
+}
 
+export async function buildPayment(
+  config: PublicConfig,
+  tip: { target: Target; sender: string; recipient: string; amount: string; note: string },
+): Promise<Transaction> {
+  const source = await checkAccounts(config, tip.sender, tip.recipient);
   return new TransactionBuilder(source, {
     fee: MAX_FEE,
     networkPassphrase: config.networkPassphrase,

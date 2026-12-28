@@ -11,6 +11,13 @@ export interface Tip {
   recipient: string;
   stroops: bigint;
   note: string;
+  /** Set for tips held in escrow. */
+  escrow?: EscrowRecord;
+}
+
+export interface EscrowRecord {
+  contractId: string;
+  tipId: string;
 }
 
 let db: Database.Database | undefined;
@@ -36,6 +43,11 @@ function open(): Database.Database {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  // Added with the escrow flow; older databases do not have these columns yet.
+  const columns = db.pragma("table_info(tips)") as { name: string }[];
+  if (!columns.some((column) => column.name === "tip_id"))
+    db.exec("ALTER TABLE tips ADD COLUMN contract_id TEXT; ALTER TABLE tips ADD COLUMN tip_id TEXT;");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS tips_escrow ON tips (contract_id, tip_id)");
   return db;
 }
 
@@ -43,17 +55,30 @@ export function hasTip(txHash: string): boolean {
   return open().prepare("SELECT 1 FROM tips WHERE tx_hash = ?").get(txHash) !== undefined;
 }
 
-/** Save a verified tip. Returns false if its hash was already recorded. */
+/** Save a verified tip. Returns false if its hash or escrow tip was already recorded. */
 export function saveTip(tip: Tip): boolean {
   const { owner, repo, type, number } = tip.target;
   const result = open()
     .prepare(
-      `INSERT INTO tips (tx_hash, network, owner, repo, type, number, sender, recipient, stroops, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (tx_hash) DO NOTHING`,
+      `INSERT INTO tips (tx_hash, network, owner, repo, type, number, sender, recipient, stroops, note, contract_id, tip_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
     )
     .run(
       tip.txHash, tip.network, owner.toLowerCase(), repo.toLowerCase(), type, number,
       tip.sender, tip.recipient, tip.stroops.toString(), tip.note,
+      tip.escrow?.contractId ?? null, tip.escrow?.tipId ?? null,
     );
   return result.changes === 1;
+}
+
+/** The latest escrow tips recorded for a pull request, newest first. */
+export function listEscrows({ owner, repo, type, number }: Target, network: string): EscrowRecord[] {
+  return open()
+    .prepare(
+      `SELECT contract_id AS contractId, tip_id AS tipId FROM tips
+       WHERE owner = ? AND repo = ? AND type = ? AND number = ? AND network = ?
+         AND tip_id IS NOT NULL
+       ORDER BY id DESC LIMIT 20`,
+    )
+    .all(owner.toLowerCase(), repo.toLowerCase(), type, number, network) as EscrowRecord[];
 }
