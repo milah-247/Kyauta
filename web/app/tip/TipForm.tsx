@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { PublicConfig } from "../../lib/config";
-import { buildEscrow, submitContractCall } from "../../lib/escrow";
+import {
+  buildEscrow, DAY_SECS, DEFAULT_ESCROW_DAYS, ESCROW_DAYS, type EscrowDays, submitContractCall,
+} from "../../lib/escrow";
 import type { PullState } from "../../lib/github";
 import { toHex } from "../../lib/hex";
 import { buildPayment, submitPayment, UnknownOutcomeError } from "../../lib/payment";
@@ -17,6 +19,10 @@ import TipCard from "./TipCard";
 
 const PRESETS = ["1", "2", "5"];
 
+/** The visitor's local date, that many days from now. */
+const dateIn = (days: number) =>
+  new Date(Date.now() + days * DAY_SECS * 1000).toLocaleDateString("en", { dateStyle: "long" });
+
 /** The message for a value that breaks a rule, or nothing if it is fine or still empty. */
 function problem(value: string, check: () => unknown): string | undefined {
   if (!value) return undefined;
@@ -28,7 +34,7 @@ function problem(value: string, check: () => unknown): string | undefined {
   }
 }
 
-type Field = "mode" | "recipient" | "amount" | "note";
+type Field = "mode" | "days" | "recipient" | "amount" | "note";
 type Step = "edit" | "review" | "sent" | "recorded";
 
 interface Props {
@@ -49,6 +55,7 @@ interface Props {
 export default function TipForm({ target, config, pull, author, wallet, heading, children }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<TipMode>("now");
+  const [days, setDays] = useState<EscrowDays>(DEFAULT_ESCROW_DAYS);
   const [step, setStep] = useState<Step>("edit");
   const [recipient, setRecipient] = useState(wallet ?? "");
   const [amount, setAmount] = useState("");
@@ -83,7 +90,7 @@ export default function TipForm({ target, config, pull, author, wallet, heading,
 
   const build = (from: string) =>
     onMerge
-      ? buildEscrow(config, { target, sender: from, recipient, amount })
+      ? buildEscrow(config, { target, sender: from, recipient, amount, days })
       : buildPayment(config, { target, sender: from, recipient, amount, note });
 
   /** Run one step, showing progress and turning failures into a message. */
@@ -269,11 +276,17 @@ export default function TipForm({ target, config, pull, author, wallet, heading,
           <dd>{config.network === "public" ? "Public (real funds)" : "Testnet"}</dd>
           <dt>Paid</dt>
           <dd><span>{onMerge ? "When this pull request is merged" : "Now"}</span> {pull && canTipOnMerge && editButton("mode", "payment time")}</dd>
+          {onMerge && (
+            <>
+              <dt>Deadline</dt>
+              <dd><span>{days} days after you sign, around {dateIn(days)}</span> {editButton("days", "deadline")}</dd>
+            </>
+          )}
           {!onMerge && (<><dt>Note</dt><dd><span>{note || "None"}</span> {editButton("note", "note")}</dd></>)}
         </dl>
         <p>
           {onMerge
-            ? "Your XLM is held by the escrow contract. If the pull request isn't merged within 30 days, you can get it back here. You can't cancel before then."
+            ? `Your XLM is held by the escrow contract. If the pull request isn't merged within ${days} days, you can get it back here. You can't cancel before then.`
             : "Payments can't be undone. Check the address before you sign."}
         </p>
         {message}
@@ -307,7 +320,7 @@ export default function TipForm({ target, config, pull, author, wallet, heading,
             />
             <span>
               When this pull request is merged
-              <small>Held in escrow for up to 30 days</small>
+              <small>Held in escrow until then, or until a deadline you choose</small>
             </span>
           </label>
           {!canTipOnMerge && (
@@ -320,6 +333,21 @@ export default function TipForm({ target, config, pull, author, wallet, heading,
           {pull === "unknown" && onMerge && (
             <p>GitHub couldn&apos;t confirm that this pull request is open. Check it before you pay.</p>
           )}
+        </fieldset>
+      )}
+      {onMerge && (
+        <fieldset className="days">
+          <legend>If it isn&apos;t merged, take the tip back after</legend>
+          {ESCROW_DAYS.map((choice) => (
+            <label className="choice" key={choice}>
+              <input
+                type="radio" name="days" value={choice} checked={days === choice}
+                onChange={() => setDays(choice)}
+              />
+              <span>{choice} days</span>
+            </label>
+          ))}
+          <p>You can&apos;t cancel before then.</p>
         </fieldset>
       )}
       <label>
