@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Kyauta</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <header>
+      <img src="icons/48.png" alt="" width="32" height="32">
+      <h1>Kyauta</h1>
+      <span id="network">Testnet</span>
+    </header>
+    <form id="link-form" novalidate>
+      <label for="link">Pull request or issue link</label>
+      <div>
+        <input id="link" type="url" placeholder="https://github.com/owner/repo/pull/12" autocomplete="off" spellcheck="false" aria-describedby="error">
+        <button>Tip</button>
+      </div>
+    </form>
+    <p id="error" role="alert"></p>
+    <dl>
+      <div><dt>Tips sent</dt><dd id="count">–</dd></div>
+      <div><dt>Paid out</dt><dd id="paid">–</dd></div>
+      <div><dt>In escrow</dt><dd id="held">–</dd></div>
+    </dl>
+    <h2>Recent tips</h2>
+    <div id="tips"><p>Loading…</p></div>
+    <footer>Tips from everyone using Kyauta. <a id="app" target="_blank" rel="noopener noreferrer">Open the web app</a></footer>
+    <script src="config.js"></script>
+    <script src="target.js"></script>
+    <script src="tips.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

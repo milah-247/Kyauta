@@ -1,0 +1,2 @@
+/* The web app's own refund button, pointed out when the extension opened the page. */
+.kyauta-refund { outline: 3px solid #d4a537; outline-offset: 3px; }
