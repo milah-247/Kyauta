@@ -1,6 +1,7 @@
 /*
  * Colours come from the logo: a black box tied with a gold ribbon.
- * Spacing follows an 8px scale (0.5rem steps, 0.25rem for tight text).
+ * Spacing follows an 8px scale: 0.5rem steps, with 0.25rem only between
+ * lines of tightly grouped text.
  */
 :root {
   color-scheme: light dark;
@@ -47,7 +48,7 @@
 
 * { box-sizing: border-box; min-width: 0; }
 /* Leaves room for the sticky header when a menu link jumps to a section. */
-html { scroll-behavior: smooth; scroll-padding-top: 2rem; }
+html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
 /* Black behind the see-through header until the page scrolls under it. */
 body { margin: 0; background: var(--box); color: var(--text); font: 1.0625rem/1.6 var(--body); }
 main { display: block; background: var(--bg); }
@@ -57,10 +58,11 @@ h2 { font-size: clamp(1.625rem, 3vw, 2.25rem); font-weight: 650; letter-spacing:
 h3 { font-size: 1.25rem; font-weight: 600; }
 p, figure { margin: 0; text-wrap: pretty; }
 a {
-  color: inherit; text-decoration-color: var(--accent); text-underline-offset: 0.25em;
-  transition: color var(--ease), text-decoration-thickness var(--ease);
+  color: inherit; text-decoration-color: var(--line-bright); text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  transition: color var(--ease), text-decoration-color var(--ease);
 }
-a:is(:hover, :focus-visible) { color: var(--accent); }
+a:is(:hover, :focus-visible) { color: var(--accent); text-decoration-color: var(--accent); }
 code { font-size: 0.9em; overflow-wrap: anywhere; }
 img { max-width: 100%; height: auto; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -79,6 +81,7 @@ button {
   background: var(--gold);
   border: 1px solid light-dark(#a87c22, #d4a537);
   border-radius: var(--radius);
+  box-shadow: 0 1px 2px rgb(11 9 6 / 0.2);
   cursor: pointer;
   transition: transform var(--ease), box-shadow var(--ease), background-color var(--ease), border-color var(--ease);
 }
@@ -96,23 +99,24 @@ button:not(.secondary, .edit):is(:hover, :focus-visible):not(:disabled)::after {
   transform: translateX(100%);
   transition: transform var(--ease);
 }
-button:is(.secondary, .edit) { color: var(--text); background: transparent; border-color: var(--line); }
+button:is(.secondary, .edit) { color: var(--text); background: transparent; border-color: var(--line); box-shadow: none; }
 button:is(.secondary, .edit):is(:hover, :focus-visible):not(:disabled) {
   background: var(--faint); border-color: var(--accent);
 }
 button[aria-pressed="true"] { background: var(--faint); border-color: var(--accent); }
-button.edit { flex: none; min-height: 2rem; padding: 0.25rem 0.75rem; font-size: 0.9375rem; border-color: transparent; border-radius: 0.5rem; }
-button:not(.secondary, .edit):active:not(:disabled), button:active:not(:disabled) {
-  transform: scale(var(--press));
+button.edit { flex: none; min-height: 2rem; padding: 0.25rem 0.5rem; font-size: 0.9375rem; border-color: transparent; }
+/* As specific as the hover rule above, and later, so a click always presses. */
+button:not(.secondary, .edit):active:not(:disabled), button:is(.secondary, .edit):active:not(:disabled) {
+  transform: translateY(0) scale(var(--press));
   box-shadow: none;
 }
-button:disabled { opacity: 0.55; cursor: not-allowed; }
+button:disabled { opacity: 0.55; box-shadow: none; cursor: not-allowed; }
 
 /* Fields */
 input, textarea {
   width: 100%;
   min-height: 3rem;
-  padding: 0.75rem 1rem;
+  padding: 0.5rem 1rem;
   font: 400 1rem/1.4 var(--body);
   color: var(--text);
   background: var(--card);
@@ -121,7 +125,8 @@ input, textarea {
   transition: border-color var(--ease), box-shadow var(--ease);
 }
 ::placeholder { color: var(--soft); opacity: 1; }
-input:not([type="radio"]):hover, textarea:hover { border-color: var(--accent); }
+input:not([type="radio"]):is(:hover, :focus):not(:disabled), textarea:is(:hover, :focus):not(:disabled) { border-color: var(--accent); }
+input:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
 [aria-invalid="true"] { border-color: var(--error); }
 
 /* Cards */
@@ -144,14 +149,15 @@ input:not([type="radio"]):hover, textarea:hover { border-color: var(--accent); }
 /* Header and footer */
 .site-header {
   position: sticky; top: 0; z-index: 10;
-  background: rgb(11 9 6 / 0.88);
+  background: rgb(11 9 6 / 0.76);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
 }
 .site-header .wrap, .site-footer .wrap {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem;
 }
-.site-header .wrap { padding-block: 0.75rem; }
+.site-header .wrap { padding-block: 1rem; }
 nav { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
 nav a {
   padding-block: 0.5rem; text-decoration: none;
@@ -160,7 +166,7 @@ nav a {
 }
 nav a:is(:hover, :focus-visible) { color: var(--on-box); background-size: 100% 2px; }
 .brand {
-  display: flex; align-items: center; gap: 0.75rem;
+  display: flex; align-items: center; gap: 0.5rem;
   font: 600 1.5rem/1 var(--display); text-decoration: none;
 }
 .brand:is(:hover, :focus-visible) { color: var(--on-box); }
@@ -179,7 +185,7 @@ nav a:is(:hover, :focus-visible) { color: var(--on-box); background-size: 100% 2
 .lead { max-width: 34rem; margin-block: 1.5rem 2.5rem; font-size: 1.25rem; color: var(--on-box-soft); }
 .quiet { font-size: 0.9375rem; color: var(--on-box-soft); }
 .link-form label { display: block; margin-bottom: 0.5rem; font-weight: 600; }
-.link-form div { display: flex; gap: 0.75rem; }
+.link-form div { display: flex; gap: 1rem; }
 .link-form input { flex: 1; }
 .link-form button { flex: none; }
 .link-form p { min-height: 1.5rem; margin-block: 0.5rem; font-size: 0.9375rem; color: var(--error); }
@@ -194,7 +200,7 @@ nav a:is(:hover, :focus-visible) { color: var(--on-box); background-size: 100% 2
 @keyframes pulse { 50% { opacity: 0.35; } }
 .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin: 2.5rem 0 1.5rem; }
 .totals div { padding: 1.5rem; }
-.totals dt { font-size: 0.9375rem; color: var(--soft); }
+.totals dt, .escrow dt { font-size: 0.875rem; font-weight: 500; letter-spacing: 0.01em; color: var(--soft); }
 .totals dd { margin: 0.5rem 0 0; font: 700 clamp(2rem, 4vw, 2.75rem)/1.1 var(--display); color: var(--accent); }
 .totals small { font-size: 0.45em; font-weight: 500; color: var(--soft); }
 .feed { margin: 0; padding: 0; overflow: hidden; list-style: none; }
@@ -231,7 +237,7 @@ nav a:is(:hover, :focus-visible) { color: var(--on-box); background-size: 100% 2
 .comment figcaption { padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 600; color: var(--soft); background: var(--tint); border-bottom: 1px solid var(--line); }
 .comment > :last-child { display: block; padding: 1rem; }
 .options { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; }
-.options span { padding: 0.75rem 1rem; color: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); }
+.options span { display: flex; align-items: center; min-height: 3rem; padding: 0.5rem 1rem; color: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); }
 .options .picked { font-weight: 600; color: var(--text); background: var(--faint); border-color: var(--accent); }
 
 .escrow { background: var(--tint); border-block: 1px solid var(--line); }
@@ -243,7 +249,6 @@ nav a:is(:hover, :focus-visible) { color: var(--on-box); background-size: 100% 2
 .escrow p + p { margin-top: 1rem; }
 .escrow dl { display: grid; gap: 1.5rem; margin: 0; }
 .escrow dl div { padding: 1.5rem; }
-.escrow dt { font-size: 0.9375rem; color: var(--soft); }
 .escrow dd { margin: 0.25rem 0 0; font: 600 1.375rem/1.25 var(--display); }
 
 .proof > p { max-width: 38rem; margin-block: 1.5rem; color: var(--soft); }
@@ -268,7 +273,7 @@ nav a:is(:hover, :focus-visible) { color: var(--on-box); background-size: 100% 2
 .thread { display: grid; gap: 0.25rem; margin-block: 1rem 1.5rem; overflow-wrap: anywhere; }
 .thread span { color: var(--on-box-soft); }
 .gift-card { position: relative; display: grid; gap: 0.5rem; margin-bottom: 1.5rem; padding: 1.5rem; }
-.gift-card img { position: absolute; top: 1.25rem; right: 1.25rem; width: 3.5rem; border-radius: var(--radius); }
+.gift-card img { position: absolute; top: 1.5rem; right: 1.5rem; width: 3.5rem; border-radius: var(--radius); }
 .gift-card .amount { padding-right: 4rem; font: 700 2.5rem/1.1 var(--display); color: var(--gold); overflow-wrap: anywhere; }
 .gift-card .amount small { font-size: 0.45em; font-weight: 500; color: var(--on-box-soft); }
 .gift-card .blank { color: var(--on-box-soft); }
@@ -281,8 +286,8 @@ nav a:is(:hover, :focus-visible) { color: var(--on-box); background-size: 100% 2
 .panel label { display: grid; gap: 0.5rem; font-weight: 600; }
 fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0; padding: 0; border: 0; }
 legend { padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
-fieldset p { grid-column: 1 / -1; color: var(--soft); }
-.panel .choice { display: flex; align-items: flex-start; gap: 0.75rem; padding: 1rem; cursor: pointer; }
+fieldset p { grid-column: 1 / -1; font-size: 0.9375rem; color: var(--soft); }
+.panel .choice { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem; cursor: pointer; }
 .panel .choice:has(:checked) { background: var(--faint); border-color: var(--accent); }
 .panel .choice:has(:disabled) { opacity: 0.55; box-shadow: none; cursor: not-allowed; }
 .choice:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -292,7 +297,7 @@ fieldset p { grid-column: 1 / -1; color: var(--soft); }
 .field-error, .hint { margin-top: -1rem; font-size: 0.9375rem; color: var(--soft); }
 .field-error { color: var(--error); }
 .field-error:empty { display: none; }
-.presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: -0.75rem; }
+.presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: -1rem; }
 .presets button { min-height: 2.5rem; padding-inline: 1rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 1rem; }
 .message { padding: 1rem; background: var(--tint); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -300,7 +305,7 @@ fieldset p { grid-column: 1 / -1; color: var(--soft); }
 .message.success { font-weight: 600; color: var(--good); }
 .panel h2 { font-size: 1.5rem; }
 .panel dl { display: grid; grid-template-columns: auto 1fr; gap: 0; margin: 0; }
-.panel dt, .panel dd { margin: 0; padding-block: 0.75rem; border-bottom: 1px solid var(--line); }
+.panel dt, .panel dd { margin: 0; padding-block: 1rem; border-bottom: 1px solid var(--line); }
 .panel dt { padding-right: 2rem; color: var(--soft); }
 .panel dd { overflow-wrap: anywhere; }
 .panel dl dd:first-of-type { font: 600 1.5rem/1.25 var(--display); }
@@ -330,15 +335,14 @@ fieldset p { grid-column: 1 / -1; color: var(--soft); }
 @media (max-width: 40rem) {
   .link-form div { display: grid; }
   fieldset { grid-template-columns: 1fr; }
-  .totals { grid-template-columns: 1fr; gap: 0.75rem; margin-top: 2rem; }
+  .totals { grid-template-columns: 1fr; gap: 1rem; margin-top: 2rem; }
   .totals div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; }
   .totals dd { margin: 0; font-size: 1.75rem; }
   .start > div { padding: 1.5rem; }
   .actions button { flex: 1; }
   .live header { flex-wrap: nowrap; gap: 1rem; }
   .site-header .wrap { gap: 0.5rem; }
-  .site-header nav { gap: 0.75rem; font-size: 0.875rem; }
-  .brand { gap: 0.5rem; }
+  .site-header nav { gap: 1rem; font-size: 0.875rem; }
   /* One tidy row on phones; the footer has the same link. */
   .site-header nav a[target] { display: none; }
 }
