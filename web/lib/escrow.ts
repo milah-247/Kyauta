@@ -21,7 +21,12 @@ export interface EscrowTip {
 /** Values of the contract's Status enum. */
 export const STATUS = { open: 0, released: 1, refunded: 2 } as const;
 
-const EXPIRY_SECS = 30 * 24 * 60 * 60;
+/** How many days a tip can wait for its merge. The contract allows at most 30. */
+export const ESCROW_DAYS = [7, 14, 30] as const;
+export type EscrowDays = (typeof ESCROW_DAYS)[number];
+export const DEFAULT_ESCROW_DAYS: EscrowDays = 30;
+
+export const DAY_SECS = 24 * 60 * 60;
 
 // Numbers 1 to 8 are our contract's errors; 10 is the XLM token's.
 const CONTRACT_ERRORS: Record<string, string> = {
@@ -65,10 +70,10 @@ async function prepare(
 /** Build the transaction that locks a tip until its pull request is merged. */
 export async function buildEscrow(
   config: PublicConfig,
-  tip: { target: Target; sender: string; recipient: string; amount: string },
+  tip: { target: Target; sender: string; recipient: string; amount: string; days: EscrowDays },
 ): Promise<Transaction> {
   const source = await checkAccounts(config, tip.sender, tip.recipient);
-  // The contract measures 30 days from the ledger's clock, which may differ from ours.
+  // The contract measures its 30-day limit from the ledger's clock, which may differ from ours.
   const { closeTime } = await new rpc.Server(config.rpcUrl).getLatestLedger().catch(() => {
     throw new TipError("Could not reach the Stellar network. Try again shortly.");
   });
@@ -80,7 +85,7 @@ export async function buildEscrow(
       new Address(tip.sender).toScVal(),
       new Address(tip.recipient).toScVal(),
       nativeToScVal(toStroops(tip.amount), { type: "i128" }),
-      u64(BigInt(closeTime) + BigInt(EXPIRY_SECS)),
+      u64(BigInt(closeTime) + BigInt(tip.days * DAY_SECS)),
       nativeToScVal(escrowReference(tip.target), { type: "string" }),
     ),
   );

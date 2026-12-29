@@ -96,7 +96,7 @@ export default function Home() {
             </p>
           </div>
           <dl>
-            <div><dt>Merged within 30 days</dt><dd>The contributor is paid</dd></div>
+            <div><dt>Merged by your deadline</dt><dd>The contributor is paid</dd></div>
             <div><dt>Not merged in time</dt><dd>You take the tip back</dd></div>
           </dl>
         </div>

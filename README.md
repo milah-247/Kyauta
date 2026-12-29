@@ -15,7 +15,7 @@ Reviews, triage, docs and small fixes often go unpaid, and sending a small payme
 2. A sender clicks the Kyauta button on the pull request or issue. The contributor's address is already filled in.
 3. The sender picks when to pay, and signs in Freighter:
    - **Now:** XLM goes straight to the contributor.
-   - **When this pull request is merged:** XLM waits in a Soroban escrow contract. Merging releases it, with nothing more for the sender to do. If there's no merge within 30 days, the sender can take it back.
+   - **When this pull request is merged:** XLM waits in a Soroban escrow contract. Merging releases it, with nothing more for the sender to do. The sender chooses a deadline of 7, 14 or 30 days. If there's no merge by then, they can take it back.
 4. A bot comments on GitHub with a link to every transaction.
 
 live demo on :https://kyauta-production.up.railway.app
