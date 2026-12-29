@@ -2,7 +2,7 @@
 
 # Kyauta
 
-Kyauta ("gift") lets anyone tip open-source contributors on [Stellar](https://stellar.org), straight from a GitHub pull request or issue. Built for Stellar Hacks: Full Orbit.
+Kyauta ("gift") lets anyone Reward open-source contributors on [Stellar](https://stellar.org), straight from a GitHub pull request or issue. Built for Stellar Hacks: Full Orbit.
 
 Reviews, triage, docs and small fixes often go unpaid, and sending a small payment across borders usually means leaving GitHub to ask for wallet details. Kyauta is for:
 
