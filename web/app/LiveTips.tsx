@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { explorerUrl } from "../lib/explorer";
 import type { Activity, FeedStatus, FeedTip } from "../lib/live";
 import { usePolling } from "./usePolling";
 
@@ -55,7 +56,7 @@ export default function LiveTips({ initial }: { initial: Activity }) {
               <span className={`status ${tip.status === "escrow" ? "held" : tip.status}`}>{LABELS[tip.status]}</span>
               <time dateTime={new Date(tip.at).toISOString()}>{ago(tip.at, now)}</time>
               <a
-                href={`https://stellar.expert/explorer/${network}/tx/${tip.txHash}`}
+                href={explorerUrl(network, "tx", tip.txHash)}
                 target="_blank" rel="noreferrer"
                 aria-label={`View the transaction for the ${tip.amount} XLM tip`}
               >
