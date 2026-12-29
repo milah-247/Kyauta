@@ -5,6 +5,7 @@ import {
   listUnsettled, markAnnounced, markSettled, setReleaseTx, type UnsettledTip,
 } from "./db";
 import { buildRelease, type EscrowTip, readTip, STATUS, submitContractCall } from "./escrow";
+import { explorerUrl } from "./explorer";
 import { isConnectedRepo, postComment } from "./github";
 import { fromStroops, type Target } from "./tip";
 import { toHex } from "./hex";
@@ -82,9 +83,6 @@ async function confirmedTx(tip: UnsettledTip, config: PublicConfig): Promise<str
   return status === rpc.Api.GetTransactionStatus.SUCCESS ? tip.releaseTx : undefined;
 }
 
-const explorer = (config: PublicConfig, path: string) =>
-  `https://stellar.expert/explorer/${config.network}/${path}`;
-
 const footer = (config: PublicConfig) =>
   config.network === "testnet" ? " (testnet, no real value)" : "";
 
@@ -96,7 +94,7 @@ function quoteNote(note: string): string {
 
 function tipComment(tip: UnsettledTip, chain: EscrowTip | undefined, config: PublicConfig): string {
   const amount = `${fromStroops(BigInt(tip.stroops))} XLM`;
-  const link = `[View the transaction](${explorer(config, `tx/${tip.txHash}`)})${footer(config)}`;
+  const link = `[View the transaction](${explorerUrl(config.network, "tx", tip.txHash)})${footer(config)}`;
   if (!chain)
     return `🎁 **${amount} tip sent** to \`${tip.recipient}\`.${quoteNote(tip.note)}\n\n${link}`;
   const until = new Date(Number(chain.expiry) * 1000).toISOString().slice(0, 10);
@@ -109,8 +107,8 @@ function tipComment(tip: UnsettledTip, chain: EscrowTip | undefined, config: Pub
 
 function releaseComment(tip: UnsettledTip, tx: string | undefined, config: PublicConfig): string {
   const link = tx
-    ? `[View the transaction](${explorer(config, `tx/${tx}`)})`
-    : `[View the contract](${explorer(config, `contract/${tip.contractId}`)})`;
+    ? `[View the transaction](${explorerUrl(config.network, "tx", tx)})`
+    : `[View the contract](${explorerUrl(config.network, "contract", tip.contractId!)})`;
   return (
     `✅ **${fromStroops(BigInt(tip.stroops))} XLM tip paid** from escrow to ` +
     `\`${tip.recipient}\`.\n\n${link}${footer(config)}`

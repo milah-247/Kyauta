@@ -5,6 +5,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import type { PublicConfig } from "../../lib/config";
 import { buildEscrow, submitContractCall } from "../../lib/escrow";
 import type { PullState } from "../../lib/github";
+import { explorerUrl } from "../../lib/explorer";
 import { toHex } from "../../lib/hex";
 import { buildPayment, submitPayment, UnknownOutcomeError } from "../../lib/payment";
 import { clearPending, loadPending, savePending } from "../../lib/pending";
@@ -238,7 +239,7 @@ export default function TipForm({ target, config, pull, author, wallet, heading,
         <p>
           Transaction:{" "}
           <a
-            href={`https://stellar.expert/explorer/${config.network}/tx/${claim.txHash}`}
+            href={explorerUrl(config.network, "tx", claim.txHash)}
             target="_blank"
             rel="noreferrer"
           >

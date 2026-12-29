@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { DM_Sans, Outfit } from "next/font/google";
 import Link from "next/link";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
+import { publicConfig } from "../lib/config";
+import { explorerUrl } from "../lib/explorer";
 import "./globals.css";
-import { CONTRACT_URL, REPO_URL } from "./links";
+import { REPO_URL } from "./links";
 
 const body = DM_Sans({ subsets: ["latin"], variable: "--font-body" });
 const display = Outfit({ subsets: ["latin"], variable: "--font-display" });
@@ -19,7 +22,21 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export default function Layout({ children }: { children: ReactNode }) {
+/** The contract this app is set up with. A problem in the settings only hides the link. */
+function contractUrl(): string | undefined {
+  try {
+    const { network, contractId } = publicConfig();
+    return explorerUrl(network, "contract", contractId);
+  } catch (error) {
+    console.error("The footer can't link to the contract:", error);
+    return undefined;
+  }
+}
+
+export default async function Layout({ children }: { children: ReactNode }) {
+  // The settings may only be there when the app runs, so don't read them at build time.
+  await connection();
+  const contract = contractUrl();
   return (
     <html lang="en" className={`${body.variable} ${display.variable}`}>
       <body>
@@ -43,7 +60,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <p>Kyauta means &ldquo;gift&rdquo; in Hausa.</p>
             <nav aria-label="Footer">
               <a href={REPO_URL} target="_blank" rel="noreferrer">Source code</a>
-              <a href={CONTRACT_URL} target="_blank" rel="noreferrer">Escrow contract</a>
+              {contract && <a href={contract} target="_blank" rel="noreferrer">Escrow contract</a>}
             </nav>
           </div>
         </footer>

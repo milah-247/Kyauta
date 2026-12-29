@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { PublicConfig } from "../../lib/config";
 import { buildRefund, STATUS, submitContractCall } from "../../lib/escrow";
+import { explorerUrl } from "../../lib/explorer";
 import type { EscrowView } from "../../lib/live";
 import { UnknownOutcomeError } from "../../lib/payment";
 import { type Target, TipError, tipPath } from "../../lib/tip";
@@ -90,7 +91,7 @@ export default function EscrowList({ escrows: initial, config, target }: Props) 
                 </span>
                 {escrow.payoutTx && (
                   <a
-                    href={`https://stellar.expert/explorer/${config.network}/tx/${escrow.payoutTx}`}
+                    href={explorerUrl(config.network, "tx", escrow.payoutTx)}
                     target="_blank" rel="noreferrer"
                   >
                     View the payout

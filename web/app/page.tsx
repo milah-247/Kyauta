@@ -3,7 +3,7 @@ import { type Activity, loadActivity, refreshStatuses } from "../lib/live";
 import LinkForm from "./LinkForm";
 import LiveTips from "./LiveTips";
 import {
-  CONTRACT_URL, DEMO_LOCKED_URL, DEMO_PAID_URL, EXTENSION_URL, FREIGHTER_URL,
+  DEMO_CONTRACT_URL, DEMO_LOCKED_URL, DEMO_PAID_URL, EXTENSION_URL, FREIGHTER_URL,
 } from "./links";
 
 // The network comes from the server's settings, so don't fix it at build time.
@@ -111,7 +111,7 @@ export default function Home() {
         <ul>
           <li><Out href={DEMO_LOCKED_URL}>Tip locked in escrow</Out></li>
           <li><Out href={DEMO_PAID_URL}>Tip paid after the merge</Out></li>
-          <li><Out href={CONTRACT_URL}>The escrow contract</Out></li>
+          <li><Out href={DEMO_CONTRACT_URL}>The escrow contract</Out></li>
         </ul>
       </section>
 
