@@ -103,7 +103,7 @@ Then add a webhook in the repository's settings:
 - **Secret:** the same `WEBHOOK_SECRET`
 - **Events:** Issue comments and Pull requests
 
-**4. Install the extension.** Set `APP_URL` in [extension/config.js](extension/config.js) to your app's address. In Chrome, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `extension` folder.
+**4. Install the extension.** It opens our live site. To use your own app, set `APP_URL` in [extension/config.js](extension/config.js) to its address. In Chrome, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `extension` folder.
 
 ### Host it
 
