@@ -1,14 +1,33 @@
 {
   "manifest_version": 3,
   "name": "Kyauta",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Tip GitHub contributors on Stellar from any pull request or issue.",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": {
+    "default_title": "Kyauta tips",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png" }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["config.js", "target.js", "tips.js", "background.js"]
+  },
+  "browser_specific_settings": {
+    "gecko": { "id": "kyauta@milah-247.github.io", "strict_min_version": "128.0" }
+  },
+  "host_permissions": ["https://kyauta-production.up.railway.app/*"],
   "content_scripts": [
     {
       "matches": ["https://github.com/*"],
-      "js": ["config.js", "target.js", "content.js"],
+      "js": ["config.js", "target.js", "tips.js", "content.js"],
       "css": ["content.css"]
+    },
+    {
+      "matches": ["https://kyauta-production.up.railway.app/tip*"],
+      "run_at": "document_start",
+      "js": ["sign.js"],
+      "css": ["sign.css"]
     }
   ]
 }
